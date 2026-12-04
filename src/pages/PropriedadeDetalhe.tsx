@@ -5,6 +5,7 @@ import { BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
 import { texturaCultura } from '../texturas'
+import { fmt, indices } from '../solo'
 
 export default function PropriedadeDetalhe() {
   const { id } = useParams()
@@ -14,7 +15,8 @@ export default function PropriedadeDetalhe() {
     const cliente = p ? await db.clientes.get(p.cliente_id) : undefined
     const talhoes = ativos(await db.talhoes.where('propriedade_id').equals(id!).toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }))
     const visitas = ativos(await db.visitas.where('propriedade_id').equals(id!).toArray()).sort((a, b) => b.data_hora.localeCompare(a.data_hora))
-    return { p, cliente, talhoes, visitas, nVisitas: visitas.length }
+    const analises = ativos(await db.analises_solo.where('propriedade_id').equals(id!).toArray()).sort((a, b) => (b.data_coleta ?? '').localeCompare(a.data_coleta ?? ''))
+    return { p, cliente, talhoes, visitas, nVisitas: visitas.length, analises }
   }, [id])
   if (!d) return null
   const p = d.p
@@ -132,6 +134,47 @@ export default function PropriedadeDetalhe() {
                     Visitar
                   </Link>
                 </div>
+              )
+            })}
+          </div>
+        )}
+        <div className="secao">
+          <div>
+            <h2>Análise de solo e correção</h2>
+            <small>{d.analises.length ? `${d.analises.length} ${d.analises.length === 1 ? 'laudo' : 'laudos'}` : 'Nenhuma ainda'}</small>
+          </div>
+          <Link to={`/analises/nova?propriedade=${p.id}`} className="icone-quadrado" aria-label="Nova análise de solo">
+            <Icone nome="mais" tam={20} />
+          </Link>
+        </div>
+        {d.analises.length === 0 ? (
+          <Vazio>Lance o laudo para o app calcular a calagem e a gessagem, ou digite as doses direto.</Vazio>
+        ) : (
+          <div className="pilha">
+            {d.analises.map((a) => {
+              const i = indices(a.camadas?.['0-20'] ?? {})
+              const cal = (a.recomendacao?.calagem ?? {}) as { nc_t_ha?: number | null }
+              const ges = (a.recomendacao?.gessagem ?? {}) as { indicado?: boolean; dose_kg_ha?: number | null }
+              return (
+                <Link key={a.id} to={`/analises/${a.id}/editar`} className="analise-item">
+                  <span className="analise-ico">
+                    <Icone nome="broto" tam={20} />
+                  </span>
+                  <div>
+                    <b>
+                      {d.talhoes.find((t) => t.id === a.talhao_id)?.nome ?? 'Propriedade inteira'}
+                      {a.identificacao ? ` · ${a.identificacao}` : ''}
+                    </b>
+                    <small className="num">
+                      {a.data_coleta ? new Date(a.data_coleta + 'T12:00').toLocaleDateString('pt-BR') : 'Sem data'}
+                      {a.recomendacao?.modo === 'direto' ? ' · doses informadas' : ` · V% ${fmt(i.v, 0)} · CTC ${fmt(i.ctc, 1)}`}
+                    </small>
+                    <small className="num">
+                      Calcário {cal.nc_t_ha == null ? '—' : `${fmt(cal.nc_t_ha, 2)} t/ha`} · Gesso {ges.indicado ? (ges.dose_kg_ha ? `${fmt(ges.dose_kg_ha, 0)} kg/ha` : 'indicado') : 'não'}
+                    </small>
+                  </div>
+                  <Icone nome="seta" tam={18} />
+                </Link>
               )
             })}
           </div>

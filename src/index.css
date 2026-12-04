@@ -759,3 +759,28 @@ body:has(.entrada) { background: #071426; }
 .chave-ponto { width: 8px; height: 8px; border-radius: 99px; background: #3FD69B; box-shadow: 0 0 0 3px rgba(63,214,155,.22), 0 0 10px rgba(63,214,155,.8); flex: none; }
 .chave-rede.off .chave-ponto { background: #E88B8B; box-shadow: 0 0 0 3px rgba(232,139,139,.22); }
 .chave-rede.off .chave-txt { color: #F3C4C4; }
+
+/* v0.11 · análise de solo e recomendação */
+.linha.tres > .campo { flex: 1; min-width: 0; }
+.solo-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.solo-campo > div { position: relative; }
+.solo-campo input { width: 100%; padding-right: 74px; }
+.solo-campo i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 11px; color: var(--suave); pointer-events: none; }
+.solo-campo > span { font-size: 12.5px; }
+.solo-indices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.solo-indices > div { background: var(--fundo); border: 1px solid var(--borda); border-radius: 12px; padding: 8px 10px; }
+.solo-indices small { display: block; font-size: 11.5px; color: var(--suave); }
+.solo-indices b { font-size: 17px; color: var(--mata-texto); }
+.solo-indices em { font-style: normal; font-size: 10px; color: var(--suave); font-weight: 400; }
+.reco { border-radius: 16px; padding: 14px 16px; background: linear-gradient(135deg, rgba(22,163,138,.12), rgba(22,163,138,.04)); border: 1px solid rgba(22,163,138,.3); }
+.reco.neutra { background: var(--fundo); border-color: var(--borda); }
+.reco-dose small { display: block; font-size: 12px; color: var(--suave); }
+.reco-dose b { display: block; font-size: 26px; color: var(--mata-texto); line-height: 1.15; }
+.reco-dose span { display: block; font-size: 13px; color: var(--verde-texto); font-weight: 700; margin-top: 2px; }
+.reco-nota { margin: 8px 0 0; font-size: 13px; color: var(--suave); }
+.analise-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; box-shadow: var(--sombra); color: var(--texto); text-decoration: none; }
+.analise-item > div { flex: 1; min-width: 0; }
+.analise-item b { display: block; font-size: 15px; }
+.analise-item small { display: block; font-size: 12.5px; color: var(--suave); }
+.analise-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(22,163,138,.12); color: var(--verde); flex: none; }
+@media (max-width: 360px) { .solo-indices { grid-template-columns: 1fr 1fr; } }

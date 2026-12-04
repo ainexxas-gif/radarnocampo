@@ -107,6 +107,37 @@ export function fotoBlob(f: { dados?: ArrayBuffer; blob?: Blob }): Blob | undefi
   return f.blob
 }
 
+/** Resultado do laboratório para uma camada (unidades do laudo: cmolc/dm³, mg/dm³, g/dm³, %). */
+export interface CamadaSolo {
+  ph_cacl2?: number | null
+  ph_agua?: number | null
+  p_mehlich?: number | null // mg/dm³
+  p_resina?: number | null // mg/dm³
+  k?: number | null // mg/dm³
+  ca?: number | null // cmolc/dm³
+  mg?: number | null // cmolc/dm³
+  al?: number | null // cmolc/dm³
+  h_al?: number | null // cmolc/dm³
+  s?: number | null // mg/dm³
+  mo?: number | null // g/dm³
+  argila?: number | null // %
+}
+
+export interface AnaliseSolo extends Base {
+  cliente_id: string
+  propriedade_id: string
+  talhao_id: string | null
+  safra: string | null
+  cultura: string | null
+  data_coleta: string | null
+  laboratorio: string | null
+  identificacao: string | null
+  camadas: Record<string, CamadaSolo>
+  /** Parâmetros e resultado da recomendação (calagem, gessagem, adubação), conforme revisado pelo consultor */
+  recomendacao: Record<string, unknown> | null
+  observacoes: string | null
+}
+
 export interface Meta {
   chave: string
   valor: unknown
@@ -118,6 +149,7 @@ export const db = new Dexie('radarnocampo') as Dexie & {
   talhoes: EntityTable<Talhao, 'id'>
   visitas: EntityTable<Visita, 'id'>
   fotos: EntityTable<Foto, 'id'>
+  analises_solo: EntityTable<AnaliseSolo, 'id'>
   meta: EntityTable<Meta, 'chave'>
 }
 
@@ -129,8 +161,13 @@ db.version(1).stores({
   fotos: 'id, visita_id, _sync, updated_at',
   meta: 'chave',
 })
+db.version(2).stores({
+  analises_solo: 'id, cliente_id, propriedade_id, talhao_id, _sync, updated_at',
+})
 
-export const TABELAS = ['clientes', 'propriedades', 'talhoes', 'visitas', 'fotos'] as const
+export const TABELAS = ['clientes', 'propriedades', 'talhoes', 'visitas', 'fotos', 'analises_solo'] as const
+/** Tabelas novas: se o SQL delas ainda não rodou no Supabase, a sincronização das outras continua. */
+export const TABELAS_NOVAS: readonly string[] = ['analises_solo']
 export type NomeTabela = (typeof TABELAS)[number]
 
 export function novoId(): string {

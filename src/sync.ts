@@ -1,5 +1,5 @@
 import { modoOffline, podeUsarRede } from './offline'
-import { db, getMeta, setMeta, registrarAgendadorSync, TABELAS, type NomeTabela, fotoBlob } from './db'
+import { db, getMeta, setMeta, registrarAgendadorSync, TABELAS, TABELAS_NOVAS, type NomeTabela, fotoBlob } from './db'
 import { supabase } from './supabase'
 
 export type EstadoSync = {
@@ -129,6 +129,20 @@ async function enviar(tabela: NomeTabela) {
   }
 }
 
+/** Tabela nova cujo SQL ainda não foi rodado no servidor: guarda no aparelho e segue com as outras. */
+async function tolerante(tabela: NomeTabela, fn: () => Promise<void>) {
+  try {
+    await fn()
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e)
+    if (TABELAS_NOVAS.includes(tabela) && /does not exist|could not find the table|schema cache|PGRST205|42P01/i.test(m)) {
+      console.warn(`tabela ${tabela} ainda não existe no servidor; fica guardada no aparelho`)
+      return
+    }
+    throw e
+  }
+}
+
 async function receber(tabela: NomeTabela) {
   const sb = supabase()!
   const chave = 'cursor_' + tabela
@@ -174,8 +188,8 @@ export async function sincronizar(): Promise<void> {
     }
     await migrarFotosAntigas()
     const falhasFotos = await enviarFotos(org)
-    for (const t of TABELAS) await enviar(t)
-    for (const t of TABELAS) await receber(t)
+    for (const t of TABELAS) await tolerante(t, () => enviar(t))
+    for (const t of TABELAS) await tolerante(t, () => receber(t))
     if (falhasFotos) throw new Error('fotos: Load failed')
     tentativas = 0
     setEstado({ rodando: false, ultimoSync: new Date().toISOString() })
