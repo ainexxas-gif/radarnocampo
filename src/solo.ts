@@ -116,3 +116,73 @@ export function numero(t: string): number | null {
   const v = Number(s)
   return isFinite(v) ? v : null
 }
+
+// ---------------------------------------------------------------------------
+// Adubação (P e K) · padrões Embrapa Cerrado, todos editáveis na tela
+// P: interpretação Mehlich-1 por argila e manutenção por produtividade (Circular Técnica 33, 2016);
+//    corretiva = [(23 − 0,28 × argila) − P] × 2,43 × e^(0,0483 × argila) (mesma circular, 80% da produção).
+// K: interpretação e corretiva por argila (Circular Técnica 33, 1996); manutenção 20 kg K2O por t de soja.
+// ---------------------------------------------------------------------------
+
+export type ClasseP = 'Muito baixo' | 'Baixo' | 'Médio' | 'Adequado' | 'Alto' | 'Muito alto'
+const LIMITES_P: { ate: number; lim: number[] }[] = [
+  { ate: 15, lim: [6, 12, 18, 25, 40] },
+  { ate: 35, lim: [5, 10, 15, 20, 35] },
+  { ate: 60, lim: [3, 5, 8, 12, 18] },
+  { ate: Infinity, lim: [2, 3, 4, 6, 9] },
+]
+const NOMES_P: ClasseP[] = ['Muito baixo', 'Baixo', 'Médio', 'Adequado', 'Alto', 'Muito alto']
+
+export function classeP(p: number | null | undefined, argila: number | null | undefined): ClasseP | null {
+  if (p == null || argila == null) return null
+  const lim = LIMITES_P.find((l) => argila <= l.ate)!.lim
+  const i = lim.findIndex((x) => p <= x)
+  return NOMES_P[i === -1 ? 5 : i]
+}
+
+/** P2O5 (kg/ha) para subir o P até o nível crítico (80% da produção), em solo com até 70% de argila. */
+export function pCorretiva(p: number | null | undefined, argila: number | null | undefined): number | null {
+  if (p == null || argila == null) return null
+  const arg = Math.min(argila, 70)
+  const alvo = 23 - 0.28 * arg
+  return Math.max(0, Math.round(((alvo - p) * 2.43 * Math.exp(0.0483 * arg)) / 5) * 5)
+}
+
+export type ClasseK = 'Baixo' | 'Médio' | 'Bom'
+export function classeK(k: number | null | undefined, argila: number | null | undefined): ClasseK | null {
+  if (k == null) return null
+  const arenoso = argila != null && argila < 20
+  const [b, m] = arenoso ? [15, 30] : [25, 50]
+  return k <= b ? 'Baixo' : k <= m ? 'Médio' : 'Bom'
+}
+
+/** K2O corretiva total a lanço (kg/ha). */
+export function kCorretiva(k: number | null | undefined, argila: number | null | undefined): number | null {
+  const c = classeK(k, argila)
+  if (!c) return null
+  const arenoso = argila != null && argila < 20
+  return c === 'Baixo' ? (arenoso ? 50 : 100) : c === 'Médio' ? (arenoso ? 25 : 50) : 0
+}
+
+/** Exportação usada na manutenção (kg por tonelada de grão). Milho K2O é estimativa: confira. */
+export const MANUTENCAO: Record<string, { p: number; k: number; prod: number }> = {
+  soja: { p: 15, k: 20, prod: 4 },
+  milho: { p: 5, k: 6, prod: 9 },
+}
+export const manutencaoDe = (cultura: string | null | undefined) => MANUTENCAO[semAcentoMin(cultura ?? '').includes('milho') ? 'milho' : 'soja']
+const semAcentoMin = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** P2O5 de manutenção: P alto rende 1,5 vez (aplica 2/3); muito alto, nada. */
+export function pManutencao(classe: ClasseP | null, prod: number, kgPorT: number): number {
+  if (classe === 'Muito alto') return 0
+  const base = prod * kgPorT
+  return Math.round(classe === 'Alto' ? base / 1.5 : base)
+}
+
+/** Lê fórmula N-P-K (ex.: 02-20-18) e devolve os teores em %. */
+export function lerFormula(t: string): { n: number; p: number; k: number } | null {
+  const m = t.trim().match(/^(\d{1,2}(?:[.,]\d)?)\D+(\d{1,2}(?:[.,]\d)?)\D+(\d{1,2}(?:[.,]\d)?)$/)
+  if (!m) return null
+  const [n, p, k] = m.slice(1).map((x) => Number(x.replace(',', '.')))
+  return { n, p, k }
+}

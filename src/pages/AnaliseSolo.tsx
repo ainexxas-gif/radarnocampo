@@ -5,7 +5,7 @@ import { ativos, db, excluir, novoId, salvar, type AnaliseSolo as Analise, type 
 import { BotaoConfirmar, Campo, Complemento, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { hojeLocal, txt } from '../util'
-import { CAMADAS, CAMPOS_SOLO, PADRAO_CALAGEM, calagemAlCaMg, calagemSaturacao, fmt, gessagem, indices, numero, type ParamCalagem } from '../solo'
+import { CAMADAS, CAMPOS_SOLO, PADRAO_CALAGEM, calagemAlCaMg, calagemSaturacao, classeK, classeP, fmt, gessagem, indices, kCorretiva, lerFormula, manutencaoDe, numero, pCorretiva, pManutencao, type ParamCalagem } from '../solo'
 
 type Textos = Record<string, Record<string, string>>
 
@@ -41,6 +41,11 @@ export default function AnaliseSoloForm() {
   const [fatorGesso, setFatorGesso] = useState('50')
   const [doseCal, setDoseCal] = useState('')
   const [doseGes, setDoseGes] = useState('')
+  // Adubação: vazio = usa o valor calculado; digitado = vale o do consultor
+  const [ad, setAd] = useState<Record<'cultura' | 'prod' | 'pc' | 'pm' | 'kc' | 'km' | 'formula', string | null>>({
+    cultura: null, prod: null, pc: null, pm: null, kc: null, km: null, formula: null,
+  })
+  const setA = (k: keyof typeof ad) => (v: string) => setAd((s) => ({ ...s, [k]: v }))
   const [salvando, setSalvando] = useState(false)
 
   const base = useLiveQuery(async () => {
@@ -76,6 +81,11 @@ export default function AnaliseSoloForm() {
         setDoseCal(cal.nc_t_ha == null ? '' : String(cal.nc_t_ha).replace('.', ','))
         setDoseGes(ges.dose_kg_ha == null ? '' : String(ges.dose_kg_ha).replace('.', ','))
       }
+      const a2 = (a.recomendacao?.adubacao ?? null) as Record<string, unknown> | null
+      if (a2) {
+        const t = (v: unknown) => (v == null ? null : String(v).replace('.', ','))
+        setAd({ cultura: t(a2.cultura), prod: t(a2.prod_t_ha), pc: t(a2.p2o5_corretiva), pm: t(a2.p2o5_manutencao), kc: t(a2.k2o_corretiva), km: t(a2.k2o_manutencao), formula: t(a2.formula) })
+      }
       if (ges.fator) setFatorGesso(String(ges.fator).replace('.', ','))
       setParam({
         v_alvo: String(cal.v_alvo ?? PADRAO_CALAGEM.v_alvo),
@@ -107,7 +117,29 @@ export default function AnaliseSoloForm() {
   const preenchidos = CAMPOS_SOLO.filter((f) => sup[f.chave] != null).length
   const dCal = numero(doseCal)
   const dGes = numero(doseGes)
-  const ok = !!propId && (modo === 'laudo' ? preenchidos > 0 : dCal != null || dGes != null)
+  // Adubação
+  const culturaAd = ad.cultura ?? cultura ?? 'Soja'
+  const man = manutencaoDe(culturaAd)
+  const prod = numero(ad.prod ?? '') ?? man.prod
+  const argila = sup.argila ?? camadas['20-40'].argila
+  const cP = modo === 'laudo' ? classeP(sup.p_mehlich, argila) : null
+  const cK = modo === 'laudo' ? classeK(sup.k, argila) : null
+  const auto = {
+    pc: modo === 'laudo' ? pCorretiva(sup.p_mehlich, argila) : null,
+    pm: pManutencao(cP, prod, man.p),
+    kc: modo === 'laudo' ? kCorretiva(sup.k, argila) : null,
+    km: Math.round(prod * man.k),
+  }
+  const val = (k: 'pc' | 'pm' | 'kc' | 'km') => (ad[k] != null ? numero(ad[k]!) : auto[k])
+  const txtAd = (k: 'pc' | 'pm' | 'kc' | 'km') => ad[k] ?? (auto[k] == null ? '' : String(auto[k]))
+  const p2o5 = (val('pc') ?? 0) + (val('pm') ?? 0)
+  const k2o = (val('kc') ?? 0) + (val('km') ?? 0)
+  const formula = lerFormula(ad.formula ?? '')
+  const doseFormula = formula && formula.p > 0 ? Math.round(p2o5 / (formula.p / 100) / 10) * 10 : formula && formula.k > 0 ? Math.round(k2o / (formula.k / 100) / 10) * 10 : null
+  const kDaFormula = formula && doseFormula ? (doseFormula * formula.k) / 100 : 0
+  const kcl = formula && doseFormula ? Math.max(0, Math.round((k2o - kDaFormula) / 0.6 / 10) * 10) : null
+
+  const ok = !!propId && (modo === 'laudo' ? preenchidos > 0 : dCal != null || dGes != null || p2o5 > 0)
 
   const setValor = (chave: string) => (v: string) => setTextos((s) => ({ ...s, [camada]: { ...s[camada], [chave]: v } }))
 
@@ -131,11 +163,41 @@ export default function AnaliseSoloForm() {
               modo,
               calagem: { metodo: 'saturacao_bases', ...p, nc_t_ha: ncV, nc_alcamg_t_ha: ncAl },
               gessagem: { indicado: gesso.indicado, motivo: gesso.motivo, fator, dose_kg_ha: gesso.dose_kg },
+      adubacao: {
+        cultura: culturaAd,
+        prod_t_ha: prod,
+        classe_p: cP,
+        classe_k: cK,
+        p2o5_corretiva: val('pc'),
+        p2o5_manutencao: val('pm'),
+        k2o_corretiva: val('kc'),
+        k2o_manutencao: val('km'),
+        p2o5_total: p2o5,
+        k2o_total: k2o,
+        formula: txt(ad.formula ?? ''),
+        dose_formula_kg_ha: doseFormula,
+        kcl_kg_ha: kcl,
+      },
             }
           : {
               modo,
               calagem: { metodo: 'informado', nc_t_ha: dCal },
               gessagem: { indicado: (dGes ?? 0) > 0, motivo: 'Dose informada pelo consultor.', dose_kg_ha: dGes },
+      adubacao: {
+        cultura: culturaAd,
+        prod_t_ha: prod,
+        classe_p: cP,
+        classe_k: cK,
+        p2o5_corretiva: val('pc'),
+        p2o5_manutencao: val('pm'),
+        k2o_corretiva: val('kc'),
+        k2o_manutencao: val('km'),
+        p2o5_total: p2o5,
+        k2o_total: k2o,
+        formula: txt(ad.formula ?? ''),
+        dose_formula_kg_ha: doseFormula,
+        kcl_kg_ha: kcl,
+      },
             },
       observacoes: txt(obs),
     })
@@ -304,7 +366,53 @@ export default function AnaliseSoloForm() {
         </div>
         </>)}
 
-        <p className="dica">Os valores padrão seguem a Embrapa Cerrado e você pode mudar qualquer um. A adubação (P e K por cultura) entra na próxima etapa.</p>
+
+        <div className="bloco">
+          <span className="bloco-titulo">
+            <b>Adubação</b>
+            <small>{modo === 'laudo' ? 'P e K pela Embrapa Cerrado' : 'Sugestão pela produtividade, ajuste à vontade'}</small>
+          </span>
+          <div className="linha">
+            <Campo rotulo="Cultura" valor={culturaAd} onChange={setA('cultura')} />
+            <Campo rotulo="Produtividade (t/ha)" valor={ad.prod ?? String(man.prod)} onChange={setA('prod')} modo="decimal" />
+          </div>
+          {modo === 'laudo' && (cP || cK) && (
+            <div className="cv-chips">
+              {cP && <span className={'chip ' + (/baixo|Médio/.test(cP) ? 'ambar' : 'sinal')}>P {cP.toLowerCase()}</span>}
+              {cK && <span className={'chip ' + (cK === 'Bom' ? 'sinal' : 'ambar')}>K {cK.toLowerCase()}</span>}
+            </div>
+          )}
+          <div className="linha">
+            <Campo rotulo="P₂O₅ corretiva (kg/ha)" valor={txtAd('pc')} onChange={setA('pc')} modo="decimal" placeholder="0" />
+            <Campo rotulo="P₂O₅ manutenção (kg/ha)" valor={txtAd('pm')} onChange={setA('pm')} modo="decimal" placeholder="0" />
+          </div>
+          <div className="linha">
+            <Campo rotulo="K₂O corretiva (kg/ha)" valor={txtAd('kc')} onChange={setA('kc')} modo="decimal" placeholder="0" />
+            <Campo rotulo="K₂O manutenção (kg/ha)" valor={txtAd('km')} onChange={setA('km')} modo="decimal" placeholder="0" />
+          </div>
+          <Campo rotulo="Fórmula do adubo (opcional)" valor={ad.formula ?? ''} onChange={setA('formula')} placeholder="Ex.: 02-20-18" dica="O app calcula a dose do adubo e o complemento de cloreto de potássio" />
+          <div className="reco">
+            <div className="reco-dose">
+              <small>Total por hectare</small>
+              <b className="num">{fmt(p2o5, 0)} kg P₂O₅ · {fmt(k2o, 0)} kg K₂O</b>
+              {formula && doseFormula ? (
+                <span>
+                  {fmt(doseFormula, 0)} kg/ha de {ad.formula}
+                  {kcl ? ` + ${fmt(kcl, 0)} kg/ha de KCl` : ''}
+                  {area ? ` · ${fmt((doseFormula * area) / 1000, 1)} t${kcl ? ` + ${fmt((kcl * area) / 1000, 1)} t KCl` : ''} na área` : ''}
+                </span>
+              ) : null}
+            </div>
+            {modo === 'laudo' && (
+              <p className="reco-nota">
+                Corretiva de P sobe o teor até o nível crítico pela argila. Manutenção = produtividade × {fmt(man.p, 0)} kg P₂O₅ e {fmt(man.k, 0)} kg K₂O por tonelada
+                {cP === 'Alto' ? ' (P alto: 2/3 da dose)' : cP === 'Muito alto' ? ' (P muito alto: sem P)' : ''}.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <p className="dica">Os valores padrão seguem a Embrapa Cerrado e você pode mudar qualquer um.</p>
 
         <Complemento titulo="Observação" sub="Opcional" valor={obs} onChange={setObs} placeholder="Ex.: amostra composta de 20 pontos" />
         {id && (

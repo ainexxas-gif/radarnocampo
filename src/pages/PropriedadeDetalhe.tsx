@@ -155,6 +155,7 @@ export default function PropriedadeDetalhe() {
               const i = indices(a.camadas?.['0-20'] ?? {})
               const cal = (a.recomendacao?.calagem ?? {}) as { nc_t_ha?: number | null }
               const ges = (a.recomendacao?.gessagem ?? {}) as { indicado?: boolean; dose_kg_ha?: number | null }
+              const ad = (a.recomendacao?.adubacao ?? null) as { p2o5_total?: number; k2o_total?: number } | null
               return (
                 <Link key={a.id} to={`/analises/${a.id}/editar`} className="analise-item">
                   <span className="analise-ico">
@@ -169,6 +170,11 @@ export default function PropriedadeDetalhe() {
                       {a.data_coleta ? new Date(a.data_coleta + 'T12:00').toLocaleDateString('pt-BR') : 'Sem data'}
                       {a.recomendacao?.modo === 'direto' ? ' · doses informadas' : ` · V% ${fmt(i.v, 0)} · CTC ${fmt(i.ctc, 1)}`}
                     </small>
+                    {ad && (ad.p2o5_total || ad.k2o_total) ? (
+                      <small className="num">
+                        Adubação {fmt(ad.p2o5_total ?? 0, 0)} kg P₂O₅ · {fmt(ad.k2o_total ?? 0, 0)} kg K₂O por ha
+                      </small>
+                    ) : null}
                     <small className="num">
                       Calcário {cal.nc_t_ha == null ? '—' : `${fmt(cal.nc_t_ha, 2)} t/ha`} · Gesso {ges.indicado ? (ges.dose_kg_ha ? `${fmt(ges.dose_kg_ha, 0)} kg/ha` : 'indicado') : 'não'}
                     </small>
