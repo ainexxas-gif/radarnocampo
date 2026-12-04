@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useAcesso } from '../acesso'
 import { configSupabase, salvarConfigSupabase, servidorFixo, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
 import { Campo, PontoSync } from '../components/ui'
@@ -16,9 +18,10 @@ export default function Config() {
   const [sessao, setSessao] = useState<Session | null>(null)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
-  const [nome, setNome] = useState('')
-  const [modo, setModo] = useState<'entrar' | 'criar'>('entrar')
-  const [msg, setMsg] = useState('')
+  const [modo, setModo] = useState<'entrar' | 'esqueci'>('entrar')
+  const [qs] = useSearchParams()
+  const [msg, setMsg] = useState(qs.get('link') === 'expirado' ? 'Esse link expirou ou já foi usado. Use "Esqueci minha senha" para receber outro.' : '')
+  const acesso = useAcesso()
   const [st, setSt] = useState<EstadoSync | null>(null)
   const [, forcar] = useState(0)
   const [tema, setTema] = useState(temaSalvo())
@@ -62,17 +65,15 @@ export default function Config() {
     const sb = supabase()
     if (!sb) return
     setMsg('Aguarde…')
-    const r =
-      modo === 'entrar'
-        ? await sb.auth.signInWithPassword({ email, password: senha })
-        : await sb.auth.signUp({ email, password: senha, options: { data: { nome } } })
-    if (r.error) {
-      setMsg(traduzir(r.error.message))
+    if (modo === 'esqueci') {
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + window.location.pathname })
+      setMsg(error ? traduzir(error.message) : 'Se esse e-mail tiver acesso, chega um link em instantes para criar uma senha nova.')
+      if (!error) setModo('entrar')
       return
     }
-    if (modo === 'criar' && !r.data.session) {
-      setMsg('Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre aqui.')
-      setModo('entrar')
+    const r = await sb.auth.signInWithPassword({ email, password: senha })
+    if (r.error) {
+      setMsg(traduzir(r.error.message))
       return
     }
     setMsg('Pronto! Seus dados vão começar a sincronizar.')
@@ -120,6 +121,32 @@ export default function Config() {
         </header>
         <div className="miolo pilha" style={{ paddingTop: 16 }}>
           {msg && <p className="aviso">{msg}</p>}
+          {acesso?.logado && !acesso.orgId && !acesso.superAdmin && (
+            <p className="alerta">Sua conta ainda não está ligada a nenhuma empresa. Peça um convite ao responsável.</p>
+          )}
+          {acesso?.orgId && !acesso.ativa && <p className="alerta">O acesso da sua empresa está suspenso. Fale com o suporte do Radar no Campo.</p>}
+          {acesso?.superAdmin && (
+            <Link to="/admin" className="linha-acao destaque">
+              <Icone nome="relatorio" tam={20} />
+              <span>
+                Painel do administrador
+                <br />
+                <small style={{ color: 'var(--suave)', fontSize: 12.5 }}>Empresas clientes, convites e suspensões</small>
+              </span>
+              <Icone nome="seta" tam={18} />
+            </Link>
+          )}
+          {acesso?.orgId && (
+            <Link to="/equipe" className="linha-acao">
+              <Icone nome="clientes" tam={20} />
+              <span>
+                {acesso.papel === 'admin' ? 'Minha equipe' : 'Equipe'}
+                <br />
+                <small style={{ color: 'var(--suave)', fontSize: 12.5 }}>{acesso.empresa}{acesso.papel === 'admin' ? ' · convidar técnicos' : ''}</small>
+              </span>
+              <Icone nome="seta" tam={18} />
+            </Link>
+          )}
           <button className="linha-acao" onClick={() => sincronizar()} style={{ width: '100%', cursor: 'pointer', border: '1px solid var(--borda)' }}>
             <Icone nome="sync" tam={20} />
             <span style={{ textAlign: 'left' }}>
@@ -191,22 +218,22 @@ export default function Config() {
             </form>
           ) : (
             <form className="cartao-login" onSubmit={autenticar}>
-              <div className="segmento dois">
-                <button type="button" className={modo === 'entrar' ? 'ativo' : ''} onClick={() => setModo('entrar')}>
-                  Entrar
-                </button>
-                <button type="button" className={modo === 'criar' ? 'ativo' : ''} onClick={() => setModo('criar')}>
-                  Criar conta
-                </button>
+              <div>
+                <b style={{ fontSize: 19 }}>{modo === 'entrar' ? 'Entrar' : 'Esqueci minha senha'}</b>
+                <p className="dica" style={{ marginTop: 4, textAlign: 'left' }}>
+                  {modo === 'entrar' ? 'Use o e-mail do convite que você recebeu.' : 'Mandamos um link para você criar uma senha nova.'}
+                </p>
               </div>
               {msg && <p className="aviso">{msg}</p>}
-              {modo === 'criar' && <Campo rotulo="Seu nome" valor={nome} onChange={setNome} obrigatorio />}
               <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
-              <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio dica="Mínimo de 6 caracteres." />
+              {modo === 'entrar' && <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio />}
               <button className="botao largo" type="submit">
-                {modo === 'entrar' ? 'Entrar' : 'Criar minha conta'}
+                {modo === 'entrar' ? 'Entrar' : 'Enviar link'}
               </button>
-              <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
+              <button type="button" className="link-texto" onClick={() => { setModo(modo === 'entrar' ? 'esqueci' : 'entrar'); setMsg('') }}>
+                {modo === 'entrar' ? 'Esqueci minha senha' : 'Voltar para entrar'}
+              </button>
+              <p className="dica">O acesso é liberado por convite. Ainda não tem? Peça ao responsável da sua empresa ou ao Radar no Campo.</p>
               {!servidorFixo && (
                 <button type="button" className="botao peq branco" onClick={() => setEditandoCfg(true)} style={{ alignSelf: 'flex-start' }}>
                   Alterar servidor

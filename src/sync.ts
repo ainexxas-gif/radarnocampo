@@ -37,7 +37,7 @@ async function garantirOrg(): Promise<string | null> {
   if (!sessao.session) return null
   let org: string | null = (await getMeta<string>("org_id")) ?? null
   if (org) return org
-  const { data, error } = await sb.from('membros').select('org_id').limit(1)
+  const { data, error } = await sb.from('membros').select('org_id').eq('user_id', sessao.session.user.id).limit(1)
   if (error) throw error
   org = data?.[0]?.org_id ?? null
   if (org) {

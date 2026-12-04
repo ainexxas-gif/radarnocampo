@@ -12,6 +12,9 @@ import VisitaForm from './pages/VisitaForm'
 import VisitaDetalhe from './pages/VisitaDetalhe'
 import Config from './pages/Config'
 import Areas from './pages/Areas'
+import Admin from './pages/Admin'
+import Equipe from './pages/Equipe'
+import DefinirSenha from './pages/DefinirSenha'
 
 export default function App() {
   return (
@@ -35,6 +38,9 @@ export default function App() {
           <Route path="visitas/:id" element={<VisitaDetalhe />} />
           <Route path="visitas/:id/editar" element={<VisitaForm />} />
           <Route path="config" element={<Config />} />
+          <Route path="admin" element={<Admin />} />
+          <Route path="equipe" element={<Equipe />} />
+          <Route path="definir-senha" element={<DefinirSenha />} />
         </Route>
       </Routes>
     </HashRouter>

@@ -19,7 +19,9 @@ visitas técnicas, **funcionando sem sinal** e sincronizando quando a internet v
 - Resumo da visita enviado por **WhatsApp** com um toque.
 - **Offline de verdade:** tudo é salvo no celular (IndexedDB) e enviado ao Supabase quando houver sinal.
   O selo no topo mostra o que falta enviar.
-- Login por e-mail e senha, com dados separados por empresa (RLS no Supabase).
+- **Acesso por convite:** painel do administrador para criar empresas clientes, limite de usuários por plano,
+  suspender/reativar; o admin da empresa convida os técnicos. Login por e-mail e senha, com "esqueci minha senha".
+  Dados separados por empresa (RLS no Supabase).
 
 ## Próximas etapas
 
@@ -31,6 +33,7 @@ visitas técnicas, **funcionando sem sinal** e sincronizando quando a internet v
 ## Configurar e publicar
 
 - [docs/SUPABASE.md](docs/SUPABASE.md) — criar o banco no Supabase (passo a passo).
+- [docs/CONVITES.md](docs/CONVITES.md) — acesso por convite, sua conta de administrador e a função de convites.
 - [docs/PUBLICAR.md](docs/PUBLICAR.md) — publicar no Render e instalar no celular.
 
 ## Para desenvolvedores

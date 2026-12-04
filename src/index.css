@@ -470,3 +470,6 @@ h1, h2, .ceu h1, .gigante { font-weight: 700; letter-spacing: -.01em; }
 .ceu h1 { font-size: 26px; }
 .ceu h1.gigante { font-size: 40px; letter-spacing: -.02em; }
 .chip { font-size: 12.5px; }
+.link-texto { background: none; border: 0; padding: 4px 0; color: var(--verde-texto); font-weight: 700; font-size: 14.5px; cursor: pointer; align-self: center; text-decoration: underline; text-underline-offset: 3px; }
+.linha-acao.destaque { border: 1px solid var(--verde); background: var(--verde-claro); }
+.lista li .botao.peq { margin-top: 6px; }
