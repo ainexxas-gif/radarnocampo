@@ -46,7 +46,7 @@ Arquivos até agora (rode os que ainda não rodou, em ordem; rodar de novo não 
 3. Opcional, para testar mais rápido: desligue **Confirm email**. Assim a conta funciona na hora, sem precisar clicar
    no link do e-mail. Quando for abrir para clientes, ligue de novo.
 4. Depois que o app estiver publicado (veja [PUBLICAR.md](PUBLICAR.md)), vá em **Authentication** → **URL Configuration**
-   e coloque em **Site URL** o endereço do app (ex.: `https://radarnocampo.vercel.app`). É para onde o link de confirmação
+   e coloque em **Site URL** o endereço do app (ex.: `https://radarnocampo.onrender.com`). É para onde o link de confirmação
    de e-mail leva.
 
 ## 4. Pegar o endereço e a chave pública
@@ -64,7 +64,7 @@ Você tem dois jeitos (escolha um):
 
 - **Jeito rápido (no celular):** abra o app, toque em **Conta**, cole o *Project URL* e a *chave pública* e toque em
   **Salvar conexão**. Depois **Criar conta**. Bom para testar, mas cada aparelho precisa colar uma vez.
-- **Jeito definitivo (recomendado):** colocar os dois valores na publicação do app (Vercel), como explicado em
+- **Jeito definitivo (recomendado):** colocar os dois valores na publicação do app (Render), como explicado em
   [PUBLICAR.md](PUBLICAR.md). Aí ninguém precisa colar nada: é só abrir o app e criar a conta.
 
 ## Como funciona a segurança (resumo)

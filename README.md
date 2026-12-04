@@ -31,7 +31,7 @@ visitas técnicas, **funcionando sem sinal** e sincronizando quando a internet v
 ## Configurar e publicar
 
 - [docs/SUPABASE.md](docs/SUPABASE.md) — criar o banco no Supabase (passo a passo).
-- [docs/PUBLICAR.md](docs/PUBLICAR.md) — publicar na Vercel e instalar no celular.
+- [docs/PUBLICAR.md](docs/PUBLICAR.md) — publicar no Render e instalar no celular.
 
 ## Para desenvolvedores
 
