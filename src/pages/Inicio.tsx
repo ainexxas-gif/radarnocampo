@@ -138,8 +138,8 @@ export default function Inicio() {
             aria-checked={!offline}
             aria-label={offline ? 'Desligado da internet (OFF). Toque para ligar' : 'Ligado na internet (ON). Toque para desligar'}
           >
+            <span className="chave-ponto" />
             <span className="chave-txt">{offline ? 'OFF' : 'ON'}</span>
-            <span className="chave-bola" />
           </button>
           <BotaoTema />
         </div>

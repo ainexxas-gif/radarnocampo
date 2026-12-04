@@ -750,3 +750,12 @@ body:has(.entrada) { background: #071426; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .entrada-form, [data-theme=dark] .entrada-form { background: rgba(10,25,48,.78); }
 }
+
+/* v0.10.4 · ON/OFF discreto: pílula de vidro com pontinho */
+.chave-rede, .chave-rede.off { min-width: 0; height: 34px; padding: 0 13px 0 11px; gap: 7px; border-radius: 99px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .08em; box-shadow: none; }
+.chave-rede:active { background: rgba(255,255,255,.18); }
+.chave-rede .chave-bola { display: none; }
+.chave-ponto { width: 8px; height: 8px; border-radius: 99px; background: #3FD69B; box-shadow: 0 0 0 3px rgba(63,214,155,.22), 0 0 10px rgba(63,214,155,.8); flex: none; }
+.chave-rede.off .chave-ponto { background: #E88B8B; box-shadow: 0 0 0 3px rgba(232,139,139,.22); }
+.chave-rede.off .chave-txt { color: #F3C4C4; }
