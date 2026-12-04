@@ -670,3 +670,46 @@ body:has(.entrada) { background: #071426; }
 .pdf-nome small { color: var(--suave); font-size: 13px; }
 .pdf-ico { flex: none; width: 44px; height: 52px; border-radius: 8px; background: #C94F4F; color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
 .mapa-folha { text-align: left; }
+
+/* ===== v0.10 · login leve: sem desfoque sobre camadas animadas, só transform (GPU) ===== */
+.lavoura canvas { transform-origin: 50% 42%; animation: aproxima 26s ease-in-out infinite alternate; will-change: transform; }
+@keyframes aproxima { from { transform: scale(1); } to { transform: scale(1.14) translateY(1.5%); } }
+@media (prefers-reduced-motion: reduce) { .lavoura canvas { animation: none; } }
+.entrada-form, [data-theme=dark] .entrada-form, .entrada-tema { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.entrada-form { background: #fff; }
+[data-theme=dark] .entrada-form { background: #0E1B30; }
+.entrada-tema { background: rgba(7,20,38,.45); }
+.entrada-radar { -webkit-mask: none; mask: none; background: radial-gradient(closest-side, transparent 0 calc(100% - 1px), rgba(255,255,255,.10) 100%), radial-gradient(closest-side, transparent 0 calc(66% - 1px), rgba(255,255,255,.10) 66% calc(66% + 1px), transparent calc(66% + 1px)), radial-gradient(closest-side, transparent 0 calc(33% - 1px), rgba(255,255,255,.12) 33% calc(33% + 1px), transparent calc(33% + 1px)); }
+.entrada-radar i { background: conic-gradient(from 0deg, rgba(95,220,194,.38), rgba(95,220,194,.12) 30deg, rgba(95,220,194,0) 75deg, transparent 360deg); will-change: transform; -webkit-mask: none; mask: none; opacity: .8; }
+.entrada-radar.perto { width: min(150vw, 720px); }
+
+/* ===== v0.10 · topo das listas limpo, ON/OFF, Início e histórico ===== */
+.ceu.topo-lista { padding: calc(env(safe-area-inset-top) + 20px) 0 20px; }
+.ceu.topo-lista::after { display: none; }
+.ceu.topo-lista::before { background: repeating-radial-gradient(circle at 100% 0%, rgba(95,220,194,.07) 0 1px, transparent 1px 48px); }
+.topo-lista .mes-linha { align-items: center; gap: 12px; }
+.topo-lista .mini { margin-bottom: 4px; }
+.topo-lista h1.gigante { font-size: 34px; }
+.topo-lista .busca { margin-top: 16px; }
+.btn-mais { width: 46px; height: 46px; background: #16A38A; color: #fff; box-shadow: 0 6px 16px rgba(22,163,138,.35); }
+.btn-mais:active { background: #0E8A73; }
+.chave-rede { min-width: 74px; font-size: 14.5px; letter-spacing: .04em; }
+.chave-rede.off { background: #CF6B6B; }
+.secao-acoes { display: flex; align-items: center; gap: 8px; }
+.checkin-aviso { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--verde-claro); color: var(--verde-texto); font-size: 14px; font-weight: 700; }
+.checkin-aviso .ico { flex: none; margin-top: 1px; }
+
+.recolhidas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recolhida { background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; box-shadow: var(--sombra); overflow: hidden; }
+.recolhida-topo { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; font: inherit; color: var(--texto); cursor: pointer; text-align: left; }
+.recolhida-topo b { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recolhida-ico { width: 34px; height: 34px; border-radius: 99px; background: var(--verde-claro); color: var(--verde); display: grid; place-items: center; flex: none; }
+.recolhida-seta { color: var(--suave); transition: transform .2s; }
+.recolhida.aberta .recolhida-seta { transform: rotate(180deg); }
+.recolhida-corpo { padding: 0 14px 14px 60px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+.filtro-hist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.pilulas.rolar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
+.pilulas.rolar::-webkit-scrollbar { display: none; }
+.pilulas.rolar button { flex: none; white-space: nowrap; }
+.pilulas.rolar.sub button { font-size: 13px; padding-top: 6px; padding-bottom: 6px; }

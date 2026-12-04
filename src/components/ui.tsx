@@ -174,14 +174,10 @@ export function CartaoVisita(props: {
           </div>
           <div className="cv-linha num">
             <Icone nome="calendario" tam={14} />
-            <span>{props.agendada && v.proxima_visita ? new Date(v.proxima_visita + 'T12:00:00').toLocaleDateString('pt-BR') : fmtD(v.data_hora)}</span>
-            {!props.agendada && (
-              <>
-                <i className="sep" />
-                <Icone nome="relogio" tam={14} />
-                <span>{fmtH(v.data_hora)}</span>
-              </>
-            )}
+            <span>{fmtD(v.data_hora)}</span>
+            <i className="sep" />
+            <Icone nome="relogio" tam={14} />
+            <span>{fmtH(v.data_hora)}</span>
           </div>
           {props.local && (
             <div className="cv-linha">

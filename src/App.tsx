@@ -8,6 +8,7 @@ import PropriedadeForm from './pages/PropriedadeForm'
 import PropriedadeDetalhe from './pages/PropriedadeDetalhe'
 import TalhaoForm from './pages/TalhaoForm'
 import Visitas from './pages/Visitas'
+import AgendarVisita from './pages/AgendarVisita'
 import VisitaForm from './pages/VisitaForm'
 import VisitaDetalhe from './pages/VisitaDetalhe'
 import Config from './pages/Config'
@@ -36,6 +37,9 @@ export default function App() {
           <Route path="talhoes/:id/editar" element={<TalhaoForm />} />
           <Route path="visitas" element={<Visitas />} />
           <Route path="visitas/nova" element={<VisitaForm />} />
+          <Route path="visitas/agendar" element={<AgendarVisita />} />
+          <Route path="visitas/:id/agendamento" element={<AgendarVisita />} />
+          <Route path="visitas/:id/executar" element={<VisitaForm executar />} />
           <Route path="visitas/:id" element={<VisitaDetalhe />} />
           <Route path="visitas/:id/editar" element={<VisitaForm />} />
           <Route path="config" element={<Config />} />

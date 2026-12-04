@@ -76,6 +76,10 @@ export interface Visita extends Base {
   /** Assunto da visita técnica (id do modelo em relatorios.ts) e as respostas do relatório */
   assunto?: string | null
   respostas?: Record<string, unknown> | null
+  /** agendada = planejada e ainda não feita; realizada (ou vazio, nas antigas) = relatório salvo */
+  status?: 'agendada' | 'realizada' | null
+  /** lembrete escrito ao agendar */
+  nota_agenda?: string | null
   estadio: string | null
   observacoes: string | null
   recomendacoes: string | null
@@ -179,3 +183,7 @@ function agendarSync() {
 }
 
 export const ativos = <T extends Base>(lista: T[]) => lista.filter((r) => !r.deleted_at)
+
+/** A visita ainda está só planejada? (as antigas, sem status, já foram feitas) */
+export const ehAgendada = (v: { status?: string | null }) => v.status === 'agendada'
+

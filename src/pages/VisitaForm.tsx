@@ -22,8 +22,11 @@ type Checkin = { lat: number; lng: number; precisao: number; em: string }
 const ESTADIOS = ['VE', 'VC', 'V1', 'V2', 'V3', 'V4', 'V6', 'V8', 'Vn', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'Perfilhamento', 'Florescimento', 'Enchimento de grãos', 'Maturação', 'Colheita']
 const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-export default function VisitaForm() {
-  const { id } = useParams()
+export default function VisitaForm({ executar = false }: { executar?: boolean }) {
+  const params = useParams()
+  // executar: preenchendo o relatório de uma visita agendada (conta como visita nova para rascunho e check-out)
+  const id = executar ? undefined : params.id
+  const agendadaId = executar ? params.id : undefined
   const [qs] = useSearchParams()
   const nav = useNavigate()
   const [etapa, setEtapa] = useState<'form' | 'resumo'>('form')
@@ -51,7 +54,7 @@ export default function VisitaForm() {
   const [retomado, setRetomado] = useState(false)
   const [sairAberto, setSairAberto] = useState(false)
   const [pronto, setPronto] = useState(!!id)
-  const visitaIdNova = useRef(novoId())
+  const visitaIdNova = useRef(agendadaId ?? novoId())
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
 
   const base = useLiveQuery(async () => {
@@ -96,7 +99,21 @@ export default function VisitaForm() {
   // Visita nova: retoma o relatório pendente, se houver; senão faz o check-in
   useEffect(() => {
     if (id) return
-    lerRascunho().then((r) => {
+    lerRascunho().then(async (r) => {
+      if (r && agendadaId && r.visitaId !== agendadaId) r = null
+      if (!r && agendadaId) {
+        // Agendada: traz cliente, local, tipo e assunto do planejamento e faz o check-in
+        const v = await db.visitas.get(agendadaId)
+        if (v)
+          setF((s) => ({
+            ...s,
+            cliente_id: v.cliente_id,
+            propriedade_id: v.propriedade_id ?? '',
+            talhao_id: v.talhao_id ?? '',
+            tipo: v.tipo,
+            assunto: v.assunto ?? '',
+          }))
+      }
       if (r) {
         setF((s) => ({ ...s, ...(r.f as typeof f) }))
         setRespostas(r.respostas as Respostas)
@@ -163,6 +180,17 @@ export default function VisitaForm() {
   // Ao escolher o assunto, já traz cultura e área do talhão/propriedade
   function escolherAssunto(a: string) {
     setF((s) => ({ ...s, assunto: a }))
+    preencherBase(a)
+  }
+  // Agendada com assunto: ao abrir, já traz cultura e área
+  const preencheu = useRef(false)
+  useEffect(() => {
+    if (!agendadaId || preencheu.current || !pronto || !f.assunto || !propSel || retomado) return
+    preencheu.current = true
+    preencherBase(f.assunto)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agendadaId, pronto, f.assunto, propSel, retomado])
+  function preencherBase(a: string) {
     const m = modelo(a)
     if (!m) return
     setRespostas((r) => {
@@ -230,6 +258,7 @@ export default function VisitaForm() {
     }
     const visitaId = await salvar<Visita>('visitas', {
       id: id ?? visitaIdNova.current,
+      status: 'realizada',
       cliente_id: f.cliente_id,
       propriedade_id: txt(f.propriedade_id),
       talhao_id: txt(f.talhao_id),
@@ -252,6 +281,29 @@ export default function VisitaForm() {
     for (const ft of fotos) {
       await salvar<Foto>('fotos', { id: ft.id, visita_id: visitaId, caminho: null, lat: ft.lat, lng: ft.lng, tirada_em: ft.tirada_em, dados: ft.dados })
     }
+    // Próxima visita combinada: já entra na agenda como visita planejada (8h, mesmo local e tipo)
+    if (!id && f.proxima_visita) {
+      await salvar<Visita>('visitas', {
+        status: 'agendada',
+        cliente_id: f.cliente_id,
+        propriedade_id: txt(f.propriedade_id),
+        talhao_id: txt(f.talhao_id),
+        tipo: f.tipo,
+        assunto: null,
+        respostas: null,
+        nota_agenda: `Combinada na visita de ${new Date().toLocaleDateString('pt-BR')}`,
+        data_hora: new Date(`${f.proxima_visita}T08:00:00`).toISOString(),
+        checkin_lat: null,
+        checkin_lng: null,
+        checkin_precisao_m: null,
+        estadio: null,
+        observacoes: null,
+        recomendacoes: null,
+        produtos_interesse: null,
+        valor_estimado: null,
+        proxima_visita: null,
+      })
+    }
     if (!id) await apagarRascunho()
     nav(`/visitas/${visitaId}`, { replace: true })
   }
@@ -269,7 +321,7 @@ export default function VisitaForm() {
 
   const titulo = mod?.nome ?? talhaoSel?.nome ?? propSel?.nome ?? cliente?.nome ?? (id ? 'Editar visita' : 'Nova visita')
   const sub = f.tipo === 'tecnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[f.tipo].toLowerCase()}`
-  const origem = qs.get('talhao') || qs.get('propriedade') ? `/propriedades/${f.propriedade_id}` : qs.get('cliente') ? `/clientes/${qs.get('cliente')}` : '/'
+  const origem = agendadaId ? `/visitas/${agendadaId}` : qs.get('talhao') || qs.get('propriedade') ? `/propriedades/${f.propriedade_id}` : qs.get('cliente') ? `/clientes/${qs.get('cliente')}` : '/'
   const fecharPara = id ? `/visitas/${id}` : origem
   const fechar = () => (id || !f.cliente_id ? nav(fecharPara) : setSairAberto(true))
   const nomeCli = new Map((clientes ?? []).map((c) => [c.id, c.nome]))
@@ -524,7 +576,7 @@ export default function VisitaForm() {
               </div>
             </div>
 
-            <Campo rotulo="Próxima visita" valor={f.proxima_visita} onChange={set('proxima_visita')} tipo="date" dica="Aparece no início e na agenda." />
+            <Campo rotulo="Próxima visita" valor={f.proxima_visita} onChange={set('proxima_visita')} tipo="date" dica="Já entra na sua agenda como visita planejada." />
           </>
         )}
         {erro && <p className="aviso erro">{erro}</p>}

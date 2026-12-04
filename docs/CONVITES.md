@@ -30,7 +30,10 @@ Faça **na ordem**:
 1. **Edge Functions → Deploy a new function → Via Editor**.
 2. Nome da função: `convidar` (exatamente assim).
 3. Apague o exemplo, cole todo o arquivo `supabase/functions/convidar/index.ts` e clique em **Deploy**.
-4. Não precisa criar segredo nenhum: a função já recebe do Supabase o que precisa.
+4. Depois de publicar, abra a função `convidar` → aba **Details** e **desligue "Verify JWT with legacy secret"**
+   (a própria função confere quem está pedindo). Clique em **Save**. Sem isso, projetos com as chaves novas
+   (`sb_publishable_…`) recusam o convite com "Edge Function returned a non-2xx status code".
+5. Não precisa criar segredo nenhum: a função já recebe do Supabase o que precisa.
 
 ## 5. Endereço do app para os links do e-mail
 

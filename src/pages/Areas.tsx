@@ -42,7 +42,7 @@ export default function Areas() {
 
   return (
     <>
-      <header className="ceu">
+      <header className="ceu topo-lista">
         <div className="miolo">
           <div className="mes-linha">
             <div>
@@ -51,8 +51,8 @@ export default function Areas() {
               </small>
               <h1 className="gigante">Áreas</h1>
             </div>
-            <Link to={aba === 'areas' ? '/areas/nova' : '/clientes/novo'} className="botao medio sinal" aria-label={aba === 'areas' ? 'Nova área' : 'Novo produtor'}>
-              <Icone nome="mais" tam={18} /> {aba === 'areas' ? 'Nova área' : 'Produtor'}
+            <Link to="/areas/nova" className="btn-redondo btn-mais" aria-label="Nova área" title="Nova área">
+              <Icone nome="mais" tam={24} />
             </Link>
           </div>
           <label className="busca">

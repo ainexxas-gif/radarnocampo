@@ -22,43 +22,36 @@ export function FundoLavoura() {
     if (!c) return
     const ctx = c.getContext('2d')
     if (!ctx) return
-    const parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Desenha a lavoura UMA vez (e ao mudar o tamanho). O movimento é só CSS (zoom lento),
+    // que o celular faz na placa de vídeo sem pesar: antes redesenhava 30 vezes por segundo e travava.
     let W = 0
     let H = 0
-    let arvores: number[] = []
+    let pendente = 0
     const ajustar = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-      W = c.clientWidth
-      H = c.clientHeight
-      c.width = Math.round(W * dpr)
-      c.height = Math.round(H * dpr)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      // linha de árvores no horizonte (fixa, gerada uma vez por tamanho)
-      arvores = []
-      let a = 0
-      for (let x = 0; x <= W + 8; x += 6) {
-        a += (Math.sin(x * 0.031) + Math.sin(x * 0.0071 + 2) * 1.6 + (sorte(x) - 0.5) * 1.2) * 0.9
-        a *= 0.86
-        arvores.push(Math.max(0, 7 + a * 2.4 + Math.sin(x * 0.013) * 5))
-      }
+      cancelAnimationFrame(pendente)
+      pendente = requestAnimationFrame(() => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        W = c.clientWidth
+        H = c.clientHeight
+        if (!W || !H) return
+        c.width = Math.round(W * dpr)
+        c.height = Math.round(H * dpr)
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        const arvores: number[] = []
+        let a = 0
+        for (let x = 0; x <= W + 8; x += 6) {
+          a += (Math.sin(x * 0.031) + Math.sin(x * 0.0071 + 2) * 1.6 + (sorte(x) - 0.5) * 1.2) * 0.9
+          a *= 0.86
+          arvores.push(Math.max(0, 7 + a * 2.4 + Math.sin(x * 0.013) * 5))
+        }
+        cena(ctx, W, H, arvores, 4)
+      })
     }
     ajustar()
     const obs = new ResizeObserver(ajustar)
     obs.observe(c)
-
-    let raf = 0
-    let ultimo = 0
-    const inicio = performance.now()
-    const desenhar = (agora: number) => {
-      raf = requestAnimationFrame(desenhar)
-      if (document.hidden || agora - ultimo < 33) return
-      ultimo = agora
-      cena(ctx, W, H, arvores, parado ? 4 : (agora - inicio) / 1000)
-      if (parado) cancelAnimationFrame(raf)
-    }
-    raf = requestAnimationFrame(desenhar)
     return () => {
-      cancelAnimationFrame(raf)
+      cancelAnimationFrame(pendente)
       obs.disconnect()
     }
   }, [videoTocando])

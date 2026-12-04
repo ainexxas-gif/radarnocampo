@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
+import { ativos, db, ehAgendada } from '../db'
 import { hojeLocal } from '../util'
 import { CartaoVisita } from '../components/ui'
 import { Icone } from '../components/Icone'
@@ -32,7 +32,6 @@ export default function Visitas() {
     d?.visitas.forEach((v) => {
       const k = hojeLocal(new Date(v.data_hora))
       m.set(k, (m.get(k) ?? 0) + 1)
-      if (v.proxima_visita) m.set(v.proxima_visita, (m.get(v.proxima_visita) ?? 0) + 1)
     })
     return m
   }, [d])
@@ -67,10 +66,9 @@ export default function Visitas() {
     const p = pid ? d.props.get(pid) : undefined
     return p ? [p.nome, p.municipio, p.uf].filter(Boolean).join(' · ') : null
   }
-  const feitas = d.visitas.filter((v) => hojeLocal(new Date(v.data_hora)) === sel).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
-  const agendadas = d.visitas.filter(
-    (v) => v.proxima_visita === sel && !d.visitas.some((o) => o.cliente_id === v.cliente_id && o.data_hora > v.data_hora && hojeLocal(new Date(o.data_hora)) >= sel),
-  )
+  const doDia = d.visitas.filter((v) => hojeLocal(new Date(v.data_hora)) === sel).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
+  const feitas = doDia.filter((v) => !ehAgendada(v))
+  const agendadas = doDia.filter(ehAgendada)
   const resultado = buscando && busca.trim() ? d.visitas.filter((v) => sem(d.nomes.get(v.cliente_id) ?? '').includes(sem(busca))).sort((a, b) => b.data_hora.localeCompare(a.data_hora)) : null
 
   return (
@@ -156,14 +154,14 @@ export default function Visitas() {
               <Icone nome="calendario" tam={32} />
             </span>
             <b>Nenhuma visita para o dia selecionado</b>
-            <Link to="/visitas/nova" className="botao medio">
-              <Icone nome="calmais" tam={18} /> Criar nova visita
+            <Link to={`/visitas/agendar?data=${sel}`} className="botao medio">
+              <Icone nome="calmais" tam={18} /> Agendar visita
             </Link>
           </div>
         ) : (
           <>
-            <Link to="/visitas/nova" className="botao largo medio">
-              <Icone nome="calmais" tam={18} /> Criar nova visita
+            <Link to={`/visitas/agendar?data=${sel}`} className="botao largo medio">
+              <Icone nome="calmais" tam={18} /> Agendar visita
             </Link>
             <p className="dica" style={{ margin: '8px 0 14px' }}>
               {sel === hoje ? 'Hoje' : new Date(sel + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · {feitas.length} realizada
@@ -178,8 +176,7 @@ export default function Visitas() {
                     agendada
                     nome={d.nomes.get(v.cliente_id) ?? 'Cliente'}
                     local={local(v.propriedade_id)}
-                    status={<span className="chip ambar">Agendada</span>}
-                    to={`/visitas/nova?cliente=${v.cliente_id}${v.propriedade_id ? '&propriedade=' + v.propriedade_id : ''}`}
+                    status={<span className={'chip ' + (sel < hoje ? 'ambar' : 'azul-claro')}>{sel < hoje ? 'Atrasada' : 'Agendada'}</span>}
                   />
                 </li>
               ))}

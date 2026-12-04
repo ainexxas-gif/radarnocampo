@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, fotoBlob, getMeta, type Foto } from '../db'
+import { ativos, db, ehAgendada, fotoBlob, getMeta, type Cliente, type Foto, type Propriedade, type Talhao, type Visita } from '../db'
+import type { Rascunho } from '../rascunho'
 import { useAcesso } from '../acesso'
 import { entregarPdf, gerarPdfVisita, podeCompartilharArquivo, type PdfPronto } from '../pdf'
 import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
-import { fmtData, fmtDia, fmtHora, TIPOS_VISITA } from '../util'
+import { fmtData, fmtDia, fmtHora, hojeLocal, TIPOS_VISITA } from '../util'
 import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
 type FotoUrl = { foto: Foto; url: string | null }
@@ -213,6 +214,79 @@ function BotaoPdf({ visitaId }: { visitaId: string }) {
   )
 }
 
+/** Visita planejada: resumo do que foi agendado e o botão que começa o relatório (check-in automático). */
+function VisitaAgendada({ v, cliente, prop, talhao }: { v: Visita; cliente?: Cliente; prop?: Propriedade; talhao?: Talhao }) {
+  const nav = useNavigate()
+  const outro = useLiveQuery(async () => {
+    const r = (await db.meta.get('rascunho_visita'))?.valor as Rascunho | undefined
+    return r && r.visitaId !== v.id ? r : null
+  }, [v.id])
+  const mod = v.tipo === 'tecnica' ? modelo(v.assunto) : undefined
+  const quando = new Date(v.data_hora)
+  const hoje = hojeLocal()
+  const dia = hojeLocal(quando)
+  const atrasada = dia < hoje
+  const rotuloDia = dia === hoje ? 'Hoje' : atrasada ? 'Atrasada' : quando.toLocaleDateString('pt-BR', { weekday: 'long' })
+  const local = prop ? `${prop.nome}${talhao ? ' · ' + talhao.nome : ' · propriedade inteira'}` : null
+  const linhas: [string, React.ReactNode][] = [
+    ['Cliente', cliente && <Link to={`/clientes/${cliente.id}`}>{cliente.nome}</Link>],
+    ['Telefone', cliente?.telefone && <a href={`tel:${cliente.telefone.replace(/\D/g, '')}`}>{cliente.telefone}</a>],
+    ['Local', local],
+    ['Cidade', [prop?.municipio, prop?.uf].filter(Boolean).join(' - ') || null],
+    ['Tipo', v.tipo === 'tecnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[v.tipo].toLowerCase()}`],
+    ['Assunto do relatório', v.tipo === 'tecnica' ? mod?.nome ?? 'Outro assunto' : null],
+    ['Data e hora prevista', `${quando.toLocaleDateString('pt-BR')} às ${fmtHora(v.data_hora)}`],
+    ['Observação', v.nota_agenda],
+  ]
+  return (
+    <>
+      <TopoBranco titulo={cliente?.nome ?? 'Visita'} sub="Visita agendada" voltar="/visitas" seta />
+      <div className="miolo form pilha">
+        <div className="cv-chips">
+          <ChipTipo tipo={v.tipo} assunto={v.assunto} />
+          <span className={'chip ' + (atrasada ? 'ambar' : dia === hoje ? 'verde' : 'neutro')}>{rotuloDia}</span>
+          <Pendente sync={v._sync} />
+        </div>
+        <div className="resumo">
+          {linhas
+            .filter(([, x]) => x)
+            .map(([k, x]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <b className={k === 'Observação' ? 'largo' : ''}>{x}</b>
+              </div>
+            ))}
+        </div>
+        {prop?.lat != null && prop.lng != null && (
+          <LinkMapa className="botao largo claro" p={{ lat: prop.lat, lng: prop.lng, titulo: prop.nome, sub: [prop.municipio, prop.uf].filter(Boolean).join(' - ') }}>
+            <Icone nome="pin" tam={18} /> Ver a propriedade no mapa
+          </LinkMapa>
+        )}
+        {outro && (
+          <p className="alerta">
+            Você tem um relatório pendente de outra visita. Ao iniciar este, o outro é descartado.{' '}
+            <Link to="/visitas/nova">Terminar o outro primeiro</Link>
+          </p>
+        )}
+        <div className="checkin-aviso">
+          <Icone nome="mira" tam={18} />
+          <span>Ao tocar em Iniciar relatório, o app faz o check-in com a sua localização. Ao salvar, faz o check-out.</span>
+        </div>
+      </div>
+      <div className="rodape-fixo">
+        <div className="miolo">
+          <Link to={`/visitas/${v.id}/agendamento`} className="botao largo claro">
+            <Icone nome="editar" tam={18} /> Remarcar ou editar
+          </Link>
+          <button type="button" className="botao largo sinal" onClick={() => nav(`/visitas/${v.id}/executar`)}>
+            <Icone nome="relatorio" tam={20} /> Iniciar relatório
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
 export default function VisitaDetalhe() {
   const { id } = useParams()
   const d = useLiveQuery(async () => {
@@ -234,6 +308,8 @@ export default function VisitaDetalhe() {
         <Vazio>Visita não encontrada.</Vazio>
       </div>
     )
+
+  if (ehAgendada(v)) return <VisitaAgendada v={v} cliente={d.cliente} prop={d.prop} talhao={d.talhao} />
 
   const mod = v.tipo === 'tecnica' ? modelo(v.assunto) : undefined
   const rel = mod ? linhasRelatorio(mod, (v.respostas as Respostas) ?? {}) : []

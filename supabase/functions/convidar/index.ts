@@ -16,6 +16,15 @@ const resp = (corpo: unknown, status = 200) =>
 const PAPEIS = ['admin', 'gestor', 'tecnico', 'assistente']
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
 
+// Erros comuns do envio de e-mail, em português
+function traduzir(m: string) {
+  if (/rate limit|too many/i.test(m))
+    return 'Limite de e-mails do Supabase atingido (o e-mail de fábrica manda poucos por hora). Espere uma hora ou configure um SMTP próprio.'
+  if (/not authorized|sending|smtp|email address/i.test(m))
+    return 'O Supabase não conseguiu mandar o e-mail. O e-mail de fábrica só entrega para os e-mails da sua equipe no Supabase: configure um SMTP próprio (ex.: Resend) para convidar outras pessoas.'
+  return m
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return resp({ erro: 'Use POST' }, 405)
@@ -105,6 +114,7 @@ Deno.serve(async (req) => {
     }
     return resp({ ok: true, org_id: orgId })
   } catch (e) {
-    return resp({ erro: e instanceof Error ? e.message : String(e) }, 500)
+    const m = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+    return resp({ erro: traduzir(m) }, 500)
   }
 })

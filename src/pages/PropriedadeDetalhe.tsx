@@ -56,7 +56,7 @@ export default function PropriedadeDetalhe() {
             </div>
           </div>
           <div className="acoes-ceu">
-            <Link to={`/visitas/nova?propriedade=${p.id}`} className="botao medio sinal">
+            <Link to={`/visitas/agendar?propriedade=${p.id}`} className="botao medio sinal">
               <Icone nome="calmais" tam={18} /> {d.talhoes.length ? 'Visitar propriedade' : 'Registrar visita'}
             </Link>
             {p.lat != null && p.lng != null && (
@@ -128,7 +128,7 @@ export default function PropriedadeDetalhe() {
                   <Link to={`/talhoes/${t.id}/editar`} className="editar" aria-label={`Editar ${t.nome}`}>
                     <Icone nome="editar" tam={16} />
                   </Link>
-                  <Link to={`/visitas/nova?talhao=${t.id}`} className="botao peq">
+                  <Link to={`/visitas/agendar?talhao=${t.id}`} className="botao peq">
                     Visitar
                   </Link>
                 </div>

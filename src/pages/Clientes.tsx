@@ -40,15 +40,15 @@ export default function Clientes() {
 
   return (
     <>
-      <header className="ceu">
+      <header className="ceu topo-lista">
         <div className="miolo">
           <div className="mes-linha">
             <div>
               <small className="mini">{d.clientes.length} {d.clientes.length === 1 ? 'cliente' : 'clientes'} na carteira</small>
               <h1 className="gigante">Clientes</h1>
             </div>
-            <Link to="/clientes/novo" className="botao medio sinal">
-              <Icone nome="mais" tam={18} /> Novo cliente
+            <Link to="/clientes/novo" className="btn-redondo btn-mais" aria-label="Novo cliente" title="Novo cliente">
+              <Icone nome="mais" tam={24} />
             </Link>
           </div>
           <label className="busca">

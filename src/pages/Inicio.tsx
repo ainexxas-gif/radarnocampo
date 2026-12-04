@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, getMeta } from '../db'
+import { ativos, db, ehAgendada, getMeta, type Visita } from '../db'
 import { definirModoOffline, useModoOffline } from '../offline'
 import { modelo } from '../relatorios'
 import type { Rascunho } from '../rascunho'
-import { hojeLocal } from '../util'
-import { CartaoVisita, PontoSync, useEstadoSync } from '../components/ui'
+import { fmtHora, hojeLocal } from '../util'
+import { CartaoVisita, ChipTipo, Pendente, PontoSync, useEstadoSync } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { BotaoTema } from '../components/ui'
 import { descreverTempo, useClima } from '../clima'
@@ -87,20 +87,17 @@ export default function Inicio() {
     const propPorId = new Map(props.map((p) => [p.id, p]))
     const mes = hoje.slice(0, 7)
     const talPorId = new Map(talhoes.map((t) => [t.id, t]))
-    const visitadasMes = new Set(visitas.filter((v) => v.propriedade_id && hojeLocal(new Date(v.data_hora)).slice(0, 7) === mes).map((v) => v.propriedade_id))
+    const visitadasMes = new Set(visitas.filter((v) => !ehAgendada(v) && v.propriedade_id && hojeLocal(new Date(v.data_hora)).slice(0, 7) === mes).map((v) => v.propriedade_id))
     const ultima = new Map<string, string>()
-    visitas.forEach((v) => v.propriedade_id && !ultima.has(v.propriedade_id) && ultima.set(v.propriedade_id, v.data_hora))
+    visitas.forEach((v) => !ehAgendada(v) && v.propriedade_id && !ultima.has(v.propriedade_id) && ultima.set(v.propriedade_id, v.data_hora))
     const limite = Date.now() - 30 * 864e5
     const esquecidas = props.filter((p) => !ultima.has(p.id) || new Date(ultima.get(p.id)!).getTime() < limite).length
-    const vistos = new Set<string>()
-    const proximas = visitas
-      .filter((v) => {
-        const k = v.talhao_id ?? v.propriedade_id ?? v.cliente_id
-        if (vistos.has(k)) return false
-        vistos.add(k)
-        return v.proxima_visita && v.proxima_visita >= hoje
-      })
-      .sort((a, b) => a.proxima_visita!.localeCompare(b.proxima_visita!))
+    // Próximas: visitas planejadas até amanhã (D+1), inclusive as atrasadas
+    const amanha = hojeLocal(new Date(Date.now() + 864e5))
+    const proximas = visitas.filter((v) => ehAgendada(v) && hojeLocal(new Date(v.data_hora)) <= amanha).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
+    // Últimas: relatórios feitos hoje e nos 2 dias anteriores (D-2)
+    const desde = hojeLocal(new Date(Date.now() - 2 * 864e5))
+    const ultimas = visitas.filter((v) => !ehAgendada(v) && hojeLocal(new Date(v.data_hora)) >= desde)
     const areas = props
       .map((p) => {
         const ts = talhoes.filter((t) => t.propriedade_id === p.id)
@@ -108,7 +105,7 @@ export default function Inicio() {
         return { p, ts, ha, ult: ultima.get(p.id) }
       })
       .sort((a, b) => (b.ult ?? '').localeCompare(a.ult ?? ''))
-    return { clientes, props, areas, visitas, nomes, propPorId, talPorId, visitadasMes: visitadasMes.size, esquecidas, proximas }
+    return { clientes, props, areas, visitas, nomes, propPorId, talPorId, visitadasMes: visitadasMes.size, esquecidas, proximas, ultimas }
   }, [hoje])
   if (!d) return null
   const pct = d.props.length ? Math.round((d.visitadasMes / d.props.length) * 100) : 0
@@ -139,9 +136,9 @@ export default function Inicio() {
             className={'chave-rede' + (offline ? ' off' : '')}
             onClick={() => definirModoOffline(!offline)}
             aria-checked={!offline}
-            aria-label={offline ? 'Modo offline ligado. Toque para ficar online' : 'Online. Toque para ficar offline'}
+            aria-label={offline ? 'Desligado da internet (OFF). Toque para ligar' : 'Ligado na internet (ON). Toque para desligar'}
           >
-            <span className="chave-txt">{offline ? 'Offline' : 'Online'}</span>
+            <span className="chave-txt">{offline ? 'OFF' : 'ON'}</span>
             <span className="chave-bola" />
           </button>
           <BotaoTema />
@@ -172,14 +169,6 @@ export default function Inicio() {
             <Icone nome="seta" tam={18} />
           </Link>
         )}
-        <div className="acoes-rapidas">
-          <Link to="/visitas/nova" className="botao sinal">
-            <Icone nome="calmais" tam={20} /> Registrar visita
-          </Link>
-          <Link to="/areas/nova" className="botao">
-            <Icone nome="fazenda" tam={20} /> Nova área
-          </Link>
-        </div>
 
         <Clima />
 
@@ -215,14 +204,19 @@ export default function Inicio() {
         <div className="secao">
           <div>
             <h2>Próximas visitas</h2>
-            <small>Combinadas nas últimas visitas</small>
+            <small>Hoje e amanhã</small>
           </div>
-          <Link to="/visitas/nova" className="icone-quadrado" aria-label="Nova visita">
+          <Link to="/visitas/agendar" className="icone-quadrado" aria-label="Agendar visita" title="Agendar visita">
             <Icone nome="calmais" tam={20} />
           </Link>
         </div>
         {d.proximas.length === 0 ? (
-          <div className="vazio">Nenhuma visita combinada. Ao registrar uma visita, marque a data da próxima.</div>
+          <div className="vazio">
+            Nada agendado para hoje e amanhã.
+            <Link to="/visitas/agendar" className="botao medio">
+              <Icone nome="calmais" tam={18} /> Agendar visita
+            </Link>
+          </div>
         ) : (
           <div className="trilho">
             {d.proximas.slice(0, 12).map((v) => {
@@ -234,8 +228,11 @@ export default function Inicio() {
                   agendada
                   nome={o.nome}
                   local={o.local}
-                  status={<span className={'chip ' + (v.proxima_visita === hoje ? 'verde' : 'neutro')}>{quando(v.proxima_visita!, hoje)}</span>}
-                  to={v.talhao_id ? `/visitas/nova?talhao=${v.talhao_id}` : v.propriedade_id ? `/visitas/nova?propriedade=${v.propriedade_id}` : `/visitas/nova?cliente=${v.cliente_id}`}
+                  status={(() => {
+                    const dia = hojeLocal(new Date(v.data_hora))
+                    return <span className={'chip ' + (dia < hoje ? 'ambar' : dia === hoje ? 'verde' : 'neutro')}>{dia < hoje ? 'Atrasada' : quando(dia, hoje)}</span>
+                  })()}
+                  to={`/visitas/${v.id}`}
                 />
               )
             })}
@@ -251,9 +248,14 @@ export default function Inicio() {
                   {d.areas.length} {d.areas.length === 1 ? 'propriedade' : 'propriedades'} · {Math.round(d.areas.reduce((s, a) => s + a.ha, 0)).toLocaleString('pt-BR')} ha
                 </small>
               </div>
-              <Link to="/areas" className="botao peq claro">
-                Ver todas
-              </Link>
+              <div className="secao-acoes">
+                <Link to="/areas" className="botao peq claro">
+                  Ver todas
+                </Link>
+                <Link to="/areas/nova" className="icone-quadrado" aria-label="Nova área" title="Nova área">
+                  <Icone nome="mais" tam={20} />
+                </Link>
+              </div>
             </div>
             <div className="trilho">
               {d.areas.slice(0, 12).map(({ p, ts, ha }) => {
@@ -285,34 +287,61 @@ export default function Inicio() {
         <div className="secao">
           <div>
             <h2>Últimas visitas</h2>
+            <small>Hoje e nos 2 dias anteriores</small>
           </div>
-          {d.visitas.length > 0 && (
-            <Link to="/visitas" className="botao peq claro">
-              Agenda
-            </Link>
-          )}
+          <Link to="/visitas" className="botao peq claro">
+            Agenda
+          </Link>
         </div>
-        {d.visitas.length === 0 ? (
-          <div className="vazio">
-            {d.props.length ? 'Nenhuma visita registrada ainda.' : 'Comece cadastrando a primeira área da safra.'}
-            <Link to={d.props.length ? '/visitas/nova' : '/areas/nova'} className="botao medio">
-              <Icone nome="mais" tam={18} /> {d.props.length ? 'Registrar visita' : 'Cadastrar área'}
-            </Link>
-          </div>
+        {d.ultimas.length === 0 ? (
+          <div className="vazio">{d.props.length ? 'Nenhum relatório nos últimos 2 dias.' : 'Comece cadastrando a primeira área da safra.'}</div>
         ) : (
-          <ul className="lista">
-            {d.visitas.slice(0, 5).map((v) => {
-              const o = ondeFoi(v)
-              return (
-                <li key={v.id}>
-                  <CartaoVisita v={v} nome={o.nome} local={o.local} />
-                </li>
-              )
-            })}
+          <ul className="recolhidas">
+            {d.ultimas.map((v) => (
+              <UltimaVisita key={v.id} v={v} {...ondeFoi(v)} />
+            ))}
           </ul>
         )}
       </div>
     </>
+  )
+}
+
+/** Última visita recolhida: só o cliente; a setinha abre tipo, data, hora e local. */
+function UltimaVisita({ v, nome, local }: { v: Visita; nome: string; local: string | null }) {
+  const [aberta, setAberta] = useState(false)
+  const quando = new Date(v.data_hora)
+  return (
+    <li className={'recolhida' + (aberta ? ' aberta' : '')}>
+      <button type="button" className="recolhida-topo" onClick={() => setAberta(!aberta)} aria-expanded={aberta}>
+        <span className="recolhida-ico">
+          <Icone nome="conta" tam={18} />
+        </span>
+        <b>{nome}</b>
+        <Icone nome="baixo" tam={20} className="recolhida-seta" />
+      </button>
+      {aberta && (
+        <div className="recolhida-corpo">
+          <div className="cv-chips">
+            <ChipTipo tipo={v.tipo} assunto={v.assunto} />
+            <Pendente sync={v._sync} />
+          </div>
+          <div className="cv-linha num">
+            <Icone nome="calendario" tam={14} /> <span>{quando.toLocaleDateString('pt-BR')}</span>
+            <i className="sep" />
+            <Icone nome="relogio" tam={14} /> <span>{fmtHora(v.data_hora)}</span>
+          </div>
+          {local && (
+            <div className="cv-linha">
+              <Icone nome="pin" tam={14} /> <span>{local}</span>
+            </div>
+          )}
+          <Link to={`/visitas/${v.id}`} className="botao peq claro">
+            Abrir relatório <Icone nome="seta" tam={16} />
+          </Link>
+        </div>
+      )}
+    </li>
   )
 }
 

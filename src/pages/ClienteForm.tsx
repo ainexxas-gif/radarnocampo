@@ -188,7 +188,7 @@ export default function ClienteForm() {
       <div className="rodape-fixo">
         <div className="miolo">
           <button className="botao largo" type="submit" disabled={!ok || salvando}>
-            {volta ? 'Salvar e voltar para a área' : 'Salvar produtor'}
+            {volta ? 'Salvar e voltar' : 'Salvar produtor'}
           </button>
         </div>
       </div>

@@ -17,7 +17,7 @@ export default function Layout() {
     window.scrollTo(0, 0)
   }, [pathname])
   // Formulários e a tela de entrada escondem a barra de baixo
-  const semAbas = /\/(nova|novo|editar|definir-senha|sincronizacao)$/.test(pathname) || pathname.endsWith('/nova')
+  const semAbas = /\/(nova|novo|editar|definir-senha|sincronizacao|agendar|agendamento|executar)$/.test(pathname) || pathname.endsWith('/nova')
 
   return (
     <Portao>

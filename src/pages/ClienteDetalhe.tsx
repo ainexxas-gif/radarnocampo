@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir } from '../db'
+import { ativos, db, ehAgendada, excluir, type Visita } from '../db'
 import { Avatar, BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 export default function ClienteDetalhe() {
   const { id } = useParams()
   const nav = useNavigate()
+  const [fProp, setFProp] = useState('')
+  const [fTal, setFTal] = useState('')
   const d = useLiveQuery(async () => {
     const cliente = await db.clientes.get(id!)
     const props = ativos(await db.propriedades.where('cliente_id').equals(id!).toArray())
@@ -54,8 +57,8 @@ export default function ClienteDetalhe() {
             </div>
           </div>
           <div className="acoes-ceu">
-            <Link to={`/visitas/nova?cliente=${c.id}`} className="botao medio verde">
-              <Icone nome="calmais" tam={18} /> Nova visita
+            <Link to={`/visitas/agendar?cliente=${c.id}`} className="botao medio verde">
+              <Icone nome="calmais" tam={18} /> Agendar visita
             </Link>
             {fone && (
               <>
@@ -74,7 +77,7 @@ export default function ClienteDetalhe() {
         <div className="dados">
           <div className="cx">
             <small>Visitas</small>
-            <b className="num">{d.visitas.length}</b>
+            <b className="num">{d.visitas.filter((v) => !ehAgendada(v)).length}</b>
           </div>
           <div className="cx">
             <small>Propriedades</small>
@@ -171,22 +174,88 @@ export default function ClienteDetalhe() {
           </ul>
         )}
 
-        <div className="secao">
-          <div>
-            <h2>Histórico de visitas</h2>
-          </div>
-        </div>
-        {d.visitas.length === 0 ? (
-          <Vazio>Nenhuma visita registrada.</Vazio>
-        ) : (
-          <ul className="lista">
-            {d.visitas.map((v) => (
-              <li key={v.id}>
-                <CartaoVisita v={v} nome={c.nome} local={v.propriedade_id && propPor.get(v.propriedade_id) ? [propPor.get(v.propriedade_id)!.nome, propPor.get(v.propriedade_id)!.municipio].filter(Boolean).join(' · ') : null} />
-              </li>
-            ))}
-          </ul>
-        )}
+        {(() => {
+          const localDe = (v: Visita) => {
+            const p = v.propriedade_id ? propPor.get(v.propriedade_id) : undefined
+            const t = v.talhao_id ? d.talhoes.find((x) => x.id === v.talhao_id) : undefined
+            return p ? [p.nome, t ? t.nome : 'propriedade inteira'].join(' · ') : null
+          }
+          const agendadas = d.visitas.filter(ehAgendada).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
+          const feitas = d.visitas.filter((v) => !ehAgendada(v))
+          const talhoesProp = fProp ? d.talhoes.filter((t) => t.propriedade_id === fProp) : []
+          const filtradas = feitas.filter((v) => (!fProp || v.propriedade_id === fProp) && (!fTal || (fTal === 'inteira' ? !v.talhao_id : v.talhao_id === fTal)))
+          const conta = (pid: string, tid?: string) => feitas.filter((v) => v.propriedade_id === pid && (tid === undefined || (tid === 'inteira' ? !v.talhao_id : v.talhao_id === tid))).length
+          return (
+            <>
+              {agendadas.length > 0 && (
+                <>
+                  <div className="secao">
+                    <div>
+                      <h2>Visitas agendadas</h2>
+                    </div>
+                  </div>
+                  <ul className="lista">
+                    {agendadas.map((v) => (
+                      <li key={v.id}>
+                        <CartaoVisita v={v} agendada nome={c.nome} local={localDe(v)} status={<span className="chip azul-claro">Agendada</span>} />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <div className="secao">
+                <div>
+                  <h2>Histórico de visitas</h2>
+                  <small>
+                    {filtradas.length} {filtradas.length === 1 ? 'visita' : 'visitas'}
+                    {fProp ? ` em ${propPor.get(fProp)?.nome ?? ''}` : ''}
+                    {fTal && fTal !== 'inteira' ? ` · ${d.talhoes.find((t) => t.id === fTal)?.nome ?? ''}` : fTal === 'inteira' ? ' · propriedade inteira' : ''}
+                  </small>
+                </div>
+              </div>
+              {d.props.length > 0 && feitas.length > 0 && (
+                <div className="filtro-hist">
+                  <div className="pilulas rolar">
+                    <button type="button" className={!fProp ? 'on' : ''} onClick={() => { setFProp(''); setFTal('') }}>
+                      Todas · {feitas.length}
+                    </button>
+                    {d.props.map((p) => (
+                      <button type="button" key={p.id} className={fProp === p.id ? 'on' : ''} onClick={() => { setFProp(p.id); setFTal('') }}>
+                        {p.nome} · {conta(p.id)}
+                      </button>
+                    ))}
+                  </div>
+                  {talhoesProp.length > 0 && (
+                    <div className="pilulas rolar sub">
+                      <button type="button" className={!fTal ? 'on' : ''} onClick={() => setFTal('')}>
+                        Todos os talhões
+                      </button>
+                      <button type="button" className={fTal === 'inteira' ? 'on' : ''} onClick={() => setFTal('inteira')}>
+                        Propriedade inteira · {conta(fProp, 'inteira')}
+                      </button>
+                      {talhoesProp.map((t) => (
+                        <button type="button" key={t.id} className={fTal === t.id ? 'on' : ''} onClick={() => setFTal(t.id)}>
+                          {t.nome} · {conta(fProp, t.id)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              {filtradas.length === 0 ? (
+                <Vazio>{feitas.length ? 'Nenhuma visita nesse filtro.' : 'Nenhuma visita registrada.'}</Vazio>
+              ) : (
+                <ul className="lista">
+                  {filtradas.map((v) => (
+                    <li key={v.id}>
+                      <CartaoVisita v={v} nome={c.nome} local={localDe(v)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )
+        })()}
         <div style={{ marginTop: 24 }}>
           <BotaoConfirmar rotulo="Excluir cliente" confirmar="Toque de novo para excluir" onConfirmar={async () => {
             await excluir('clientes', c.id)
