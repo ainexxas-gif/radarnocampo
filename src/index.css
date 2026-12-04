@@ -837,3 +837,60 @@ body:has(.entrada) { background: #071426; }
 .etq-sug { display: flex; flex-wrap: wrap; gap: 6px; }
 .etq-sug button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: 99px; border: 1px dashed var(--borda); background: transparent; color: var(--suave); font-size: 13px; font-weight: 700; cursor: pointer; }
 .etq-sug button:hover { color: var(--verde-texto); border-color: var(--verde); }
+
+/* ---------- v0.15 · Versão web (computador): menu lateral retrátil e tela cheia ---------- */
+.lateral { display: none; }
+.abas a em, .lateral em { font-style: normal; }
+main.sem-abas { padding-bottom: 0; }
+@media (min-width: 1024px) {
+  :root { --lateral: 248px; }
+  .app.menu-recolhido { --lateral: 80px; }
+  .abas { display: none; }
+  main { padding-bottom: 40px; margin-left: var(--lateral); width: auto; transition: margin-left .22s ease; }
+  .lateral {
+    display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: var(--lateral);
+    padding: 20px 14px 16px; color: #fff; overflow: hidden; transition: width .22s ease;
+    background: radial-gradient(140% 60% at 0% 0%, #1C4F86 0%, var(--mata) 45%, var(--mata-esc) 100%);
+    border-right: 1px solid rgba(255,255,255,.06);
+  }
+  .lateral-marca { display: flex; align-items: center; gap: 12px; padding: 4px 8px 22px; color: #fff; white-space: nowrap; }
+  .lateral-marca .radar { flex: none; }
+  .lateral-marca b { display: block; font-family: var(--titulo); font-size: 19px; letter-spacing: -.01em; }
+  .lateral-marca small { display: block; font-size: 12px; color: #A6B9D1; }
+  .lateral-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .lateral-pe { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; }
+  .lateral a, .lateral-recolher {
+    display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 8px; border-radius: 14px; border: 0; background: none;
+    color: #C4D3E6; text-decoration: none; font-weight: 700; font-size: 15px; cursor: pointer; white-space: nowrap; text-align: left; width: 100%;
+    transition: background .15s, color .15s;
+  }
+  .lateral a span, .lateral-recolher span { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; }
+  .lateral a:hover, .lateral-recolher:hover { background: rgba(255,255,255,.07); color: #fff; }
+  .lateral a.active { background: rgba(95,220,194,.14); color: #fff; }
+  .lateral a.active span { background: var(--sinal); color: var(--mata-esc); }
+  .lateral-recolher span .ico { transition: transform .22s; }
+  .menu-recolhido .lateral-recolher span .ico { transform: rotate(180deg); }
+  .menu-recolhido .lateral em, .menu-recolhido .lateral-marca div { opacity: 0; pointer-events: none; }
+  .lateral em, .lateral-marca div { transition: opacity .15s; }
+  .menu-recolhido .lateral-marca { padding-left: 9px; }
+
+  /* Conteúdo usa a largura toda; formulários ficam numa coluna confortável */
+  .miolo { max-width: 1240px; padding: 0 40px; }
+  main.sem-abas .miolo { max-width: 880px; }
+  .dias, .trilho { margin-left: -40px; margin-right: -40px; padding-left: 40px; padding-right: 40px; }
+  .ceu { padding-top: 28px; padding-bottom: 28px; }
+  .ceu.redondo { border-radius: 0 0 32px 32px; }
+  .topo-branco { padding-top: 14px; }
+  /* Janelas (popups) centralizadas na tela, não presas embaixo */
+  .folha-fundo, .mapa-fundo { align-items: center; }
+  .folha { border-radius: 22px; max-height: 88vh; overflow: auto; }
+  /* Listas viram grade de cartões */
+  main:not(.sem-abas) .lista, .miolo.pilha:has(> .area) { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; align-items: start; }
+  .miolo.pilha:has(> .area) > :not(.area) { grid-column: 1 / -1; }
+  .trilho { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); overflow: visible; margin: 0; padding: 2px 0 10px; }
+  .trilho > * { flex: none; }
+  .clima { grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)); }
+  .clima-col, .clima-rodape { display: contents; }
+  .clima-grande { grid-row: auto; padding: 14px; }
+  .topo-lista .busca { max-width: 620px; }
+}
