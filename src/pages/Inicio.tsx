@@ -193,12 +193,14 @@ export default function Inicio() {
               <Icone nome="seta" tam={18} />
             </Link>
           )}
-          <Link to="/areas" className="linha-acao">
-            <Icone nome="alerta" tam={20} />
-            <span>Áreas sem visita há 30 dias</span>
-            {d.esquecidas > 0 && <b className="contador num">{d.esquecidas}</b>}
-            <Icone nome="seta" tam={18} />
-          </Link>
+          {d.esquecidas > 0 && (
+            <Link to="/areas" className="linha-acao">
+              <Icone nome="alerta" tam={20} />
+              <span>{d.esquecidas === 1 ? '1 área sem visita há 30 dias' : `${d.esquecidas} áreas sem visita há 30 dias`}</span>
+              <b className="contador num">{d.esquecidas}</b>
+              <Icone nome="seta" tam={18} />
+            </Link>
+          )}
         </div>
 
         <div className="secao">
