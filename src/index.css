@@ -713,3 +713,16 @@ body:has(.entrada) { background: #071426; }
 .pilulas.rolar::-webkit-scrollbar { display: none; }
 .pilulas.rolar button { flex: none; white-space: nowrap; }
 .pilulas.rolar.sub button { font-size: 13px; padding-top: 6px; padding-bottom: 6px; }
+
+/* v0.10.1 · topo das listas mais compacto e com respiro */
+.busca { display: block; }
+.ceu.topo-lista { padding: calc(env(safe-area-inset-top) + 14px) 0 18px; }
+.topo-lista .mes-linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.topo-lista .mini { margin-bottom: 2px; font-size: 12px; }
+.topo-lista h1.gigante { font-size: 26px; line-height: 1.1; margin: 0; }
+.topo-lista .busca { margin-top: 16px; }
+.topo-lista .busca input { height: 44px; min-height: 44px; font-size: 15px; padding-top: 0; padding-bottom: 0; }
+.topo-lista .btn-mais { width: 40px; height: 40px; box-shadow: 0 4px 12px rgba(22,163,138,.3); }
+.topo-lista .btn-mais svg { width: 20px; height: 20px; }
+.ceu h1.gigante { font-size: 30px; line-height: 1.1; }
+.ceu.topo-lista h1.gigante { font-size: 26px; }
