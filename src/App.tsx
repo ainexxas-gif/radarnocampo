@@ -1,0 +1,39 @@
+import { HashRouter, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import Inicio from './pages/Inicio'
+import Clientes from './pages/Clientes'
+import ClienteForm from './pages/ClienteForm'
+import ClienteDetalhe from './pages/ClienteDetalhe'
+import PropriedadeForm from './pages/PropriedadeForm'
+import PropriedadeDetalhe from './pages/PropriedadeDetalhe'
+import TalhaoForm from './pages/TalhaoForm'
+import Visitas from './pages/Visitas'
+import VisitaForm from './pages/VisitaForm'
+import VisitaDetalhe from './pages/VisitaDetalhe'
+import Config from './pages/Config'
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Inicio />} />
+          <Route path="clientes" element={<Clientes />} />
+          <Route path="clientes/novo" element={<ClienteForm />} />
+          <Route path="clientes/:id" element={<ClienteDetalhe />} />
+          <Route path="clientes/:id/editar" element={<ClienteForm />} />
+          <Route path="propriedades/nova" element={<PropriedadeForm />} />
+          <Route path="propriedades/:id" element={<PropriedadeDetalhe />} />
+          <Route path="propriedades/:id/editar" element={<PropriedadeForm />} />
+          <Route path="talhoes/novo" element={<TalhaoForm />} />
+          <Route path="talhoes/:id/editar" element={<TalhaoForm />} />
+          <Route path="visitas" element={<Visitas />} />
+          <Route path="visitas/nova" element={<VisitaForm />} />
+          <Route path="visitas/:id" element={<VisitaDetalhe />} />
+          <Route path="visitas/:id/editar" element={<VisitaForm />} />
+          <Route path="config" element={<Config />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}

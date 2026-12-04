@@ -1,0 +1,150 @@
+import Dexie, { type EntityTable } from 'dexie'
+
+/** Campos que todo registro sincronizável tem. */
+export interface Base {
+  id: string
+  org_id: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+  /** 1 = alterado no aparelho e ainda não enviado ao servidor */
+  _sync: 0 | 1
+}
+
+export interface Cliente extends Base {
+  nome: string
+  cpf_cnpj: string | null
+  telefone: string | null
+  email: string | null
+  municipio: string | null
+  uf: string | null
+  observacoes: string | null
+}
+
+export interface Propriedade extends Base {
+  cliente_id: string
+  nome: string
+  municipio: string | null
+  uf: string | null
+  area_total_ha: number | null
+  lat: number | null
+  lng: number | null
+  observacoes: string | null
+}
+
+export interface Talhao extends Base {
+  propriedade_id: string
+  nome: string
+  area_ha: number | null
+  cultura: string | null
+  safra: string | null
+  lat: number | null
+  lng: number | null
+  observacoes: string | null
+}
+
+export type TipoVisita = 'tecnica' | 'relacionamento' | 'negocio'
+
+export interface Visita extends Base {
+  cliente_id: string
+  propriedade_id: string | null
+  talhao_id: string | null
+  tipo: TipoVisita
+  data_hora: string
+  checkin_lat: number | null
+  checkin_lng: number | null
+  checkin_precisao_m: number | null
+  estadio: string | null
+  observacoes: string | null
+  recomendacoes: string | null
+  produtos_interesse: string | null
+  valor_estimado: number | null
+  proxima_visita: string | null
+}
+
+export interface Foto extends Base {
+  visita_id: string
+  caminho: string | null
+  lat: number | null
+  lng: number | null
+  tirada_em: string
+  /** imagem guardada no aparelho (não vai para a tabela, vai para o Storage) */
+  blob?: Blob
+}
+
+export interface Meta {
+  chave: string
+  valor: unknown
+}
+
+export const db = new Dexie('radarnocampo') as Dexie & {
+  clientes: EntityTable<Cliente, 'id'>
+  propriedades: EntityTable<Propriedade, 'id'>
+  talhoes: EntityTable<Talhao, 'id'>
+  visitas: EntityTable<Visita, 'id'>
+  fotos: EntityTable<Foto, 'id'>
+  meta: EntityTable<Meta, 'chave'>
+}
+
+db.version(1).stores({
+  clientes: 'id, nome, _sync, updated_at',
+  propriedades: 'id, cliente_id, _sync, updated_at',
+  talhoes: 'id, propriedade_id, _sync, updated_at',
+  visitas: 'id, cliente_id, propriedade_id, talhao_id, data_hora, _sync, updated_at',
+  fotos: 'id, visita_id, _sync, updated_at',
+  meta: 'chave',
+})
+
+export const TABELAS = ['clientes', 'propriedades', 'talhoes', 'visitas', 'fotos'] as const
+export type NomeTabela = (typeof TABELAS)[number]
+
+export function novoId(): string {
+  return crypto.randomUUID()
+}
+
+export async function getMeta<T>(chave: string): Promise<T | undefined> {
+  return (await db.meta.get(chave))?.valor as T | undefined
+}
+
+export async function setMeta(chave: string, valor: unknown) {
+  await db.meta.put({ chave, valor })
+}
+
+/** Cria ou atualiza um registro localmente e marca para sincronizar. */
+export async function salvar<T extends Base>(tabela: NomeTabela, dados: Partial<T> & { id?: string }): Promise<string> {
+  const agora = new Date().toISOString()
+  const t = db.table(tabela)
+  const existente = dados.id ? await t.get(dados.id) : undefined
+  const org_id = existente?.org_id ?? (await getMeta<string>('org_id')) ?? null
+  const registro = {
+    ...existente,
+    ...dados,
+    id: dados.id ?? novoId(),
+    org_id,
+    created_at: existente?.created_at ?? agora,
+    updated_at: agora,
+    deleted_at: existente?.deleted_at ?? null,
+    _sync: 1,
+  }
+  await t.put(registro)
+  agendarSync()
+  return registro.id
+}
+
+/** Exclusão lógica: o registro some das telas e a exclusão é sincronizada. */
+export async function excluir(tabela: NomeTabela, id: string) {
+  const agora = new Date().toISOString()
+  await db.table(tabela).update(id, { deleted_at: agora, updated_at: agora, _sync: 1 })
+  agendarSync()
+}
+
+// Evita import circular: sync.ts registra a função aqui.
+let _agendar: () => void = () => {}
+export function registrarAgendadorSync(fn: () => void) {
+  _agendar = fn
+}
+function agendarSync() {
+  _agendar()
+}
+
+export const ativos = <T extends Base>(lista: T[]) => lista.filter((r) => !r.deleted_at)
