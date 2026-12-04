@@ -726,3 +726,27 @@ body:has(.entrada) { background: #071426; }
 .topo-lista .btn-mais svg { width: 20px; height: 20px; }
 .ceu h1.gigante { font-size: 30px; line-height: 1.1; }
 .ceu.topo-lista h1.gigante { font-size: 26px; }
+
+/* v0.10.2 · login em vidro fosco (deixa ver a lavoura atrás) */
+.entrada-form, [data-theme=dark] .entrada-form {
+  background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.06));
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.28); color: #fff;
+  box-shadow: 0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  transform: translateZ(0);
+}
+.entrada-form .entrada-tit, [data-theme=dark] .entrada-form .entrada-tit { color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.3); }
+.entrada-form .entrada-sub { color: #D6E2F0; }
+.entrada-form .entrada-campo, [data-theme=dark] .entrada-form .entrada-campo { background: rgba(8,22,42,.38); border-color: rgba(255,255,255,.22); color: #C9D6E6; }
+.entrada-form .entrada-campo:focus-within { border-color: #5FDCC2; box-shadow: 0 0 0 4px rgba(95,220,194,.2); color: #5FDCC2; }
+.entrada-form .entrada-campo input, [data-theme=dark] .entrada-form .entrada-campo input { color: #fff; }
+.entrada-form .entrada-campo input::placeholder, [data-theme=dark] .entrada-form .entrada-campo input::placeholder { color: #B5C4D6; }
+.entrada-form .entrada-olho, [data-theme=dark] .entrada-form .entrada-olho { color: #C9D6E6; }
+.entrada-form .entrada-link, [data-theme=dark] .entrada-form .entrada-link { color: #fff; }
+.entrada-form .campo > span { color: #fff; }
+.entrada-form .campo input { background: rgba(8,22,42,.38); color: #fff; border-color: rgba(255,255,255,.22); }
+.entrada-form input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 40px rgba(8,22,42,.9) inset; transition: background-color 9999s; }
+/* sem suporte a desfoque: vidro escuro, continua legível */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .entrada-form, [data-theme=dark] .entrada-form { background: rgba(10,25,48,.78); }
+}
