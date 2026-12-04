@@ -128,6 +128,9 @@ export default function Config() {
       <>
         <header className="ceu redondo" style={{ paddingBottom: 28 }}>
           <div className="miolo">
+            <Link to="/" className="btn-redondo" aria-label="Voltar ao início" style={{ marginBottom: 10 }}>
+              <Icone nome="voltar" tam={20} />
+            </Link>
             <div className="perfil" style={{ marginTop: 0 }}>
               <span className="avatar grande">{nomeU.slice(0, 1).toUpperCase()}</span>
               <div style={{ minWidth: 0 }}>

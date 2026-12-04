@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir, salvar, novoId, type Foto, type TipoVisita, type Visita } from '../db'
+import { ativos, db, excluir, salvar, novoId, type Foto, type TipoVisita, type Visita, type CategoriaProduto } from '../db'
 import { BotaoConfirmar, Campo, Complemento, Escolha, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { FormRelatorio } from '../components/FormRelatorio'
@@ -64,7 +64,11 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
     // Produtos já usados em relatórios, para sugerir enquanto digita
     const usados = new Set<string>()
     ;(await db.visitas.toArray()).forEach((v) => (Object.values(v.respostas ?? {}) as unknown[]).forEach((x) => Array.isArray(x) && x.forEach((p) => (p as Produto)?.produto && usados.add((p as Produto).produto))))
-    return { clientes, props, talhoes, usados: [...usados].sort() }
+    const cadastro: Partial<Record<CategoriaProduto, string[]>> = {}
+    ativos(await db.produtos.toArray()).forEach((p) => (cadastro[p.categoria] ??= []).push(p.nome))
+    Object.values(cadastro).forEach((l) => l!.sort((a, b) => a.localeCompare(b, 'pt-BR')))
+    ;['herbicida', 'inseticida', 'fungicida', 'foliar'].forEach((k) => (cadastro[k as CategoriaProduto] ?? []).forEach((n) => usados.add(n)))
+    return { clientes, props, talhoes, usados: [...usados].sort(), cadastro }
   }, [])
   const clientes = base?.clientes
   const props = base?.props
@@ -528,7 +532,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
               </div>
             )}
 
-            {mod && <FormRelatorio modelo={mod} r={respostas} onChange={setRespostas} produtosUsados={base?.usados} />}
+            {mod && <FormRelatorio modelo={mod} r={respostas} onChange={setRespostas} produtosUsados={base?.usados} talhoes={talhoes?.map((t) => t.nome)} cadastro={base?.cadastro} />}
 
             {f.tipo === 'tecnica' && !mod && (
               <Escolha rotulo="Estádio da cultura" valor={f.estadio} onChange={set('estadio')} vazio="Selecionar" opcoes={[...new Set([...ESTADIOS, ...(f.estadio ? [f.estadio] : [])])].map((e) => ({ valor: e, rotulo: e }))} />

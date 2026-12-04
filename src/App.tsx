@@ -9,6 +9,8 @@ import PropriedadeDetalhe from './pages/PropriedadeDetalhe'
 import TalhaoForm from './pages/TalhaoForm'
 import Visitas from './pages/Visitas'
 import AnaliseSoloForm from './pages/AnaliseSolo'
+import Agronomica from './pages/Agronomica'
+import ProdutoForm from './pages/ProdutoForm'
 import AgendarVisita from './pages/AgendarVisita'
 import VisitaForm from './pages/VisitaForm'
 import VisitaDetalhe from './pages/VisitaDetalhe'
@@ -36,6 +38,9 @@ export default function App() {
           <Route path="propriedades/:id/editar" element={<PropriedadeForm />} />
           <Route path="talhoes/novo" element={<TalhaoForm />} />
           <Route path="talhoes/:id/editar" element={<TalhaoForm />} />
+          <Route path="agronomica" element={<Agronomica />} />
+          <Route path="produtos/novo" element={<ProdutoForm />} />
+          <Route path="produtos/:id/editar" element={<ProdutoForm />} />
           <Route path="analises/nova" element={<AnaliseSoloForm />} />
           <Route path="analises/:id/editar" element={<AnaliseSoloForm />} />
           <Route path="visitas" element={<Visitas />} />

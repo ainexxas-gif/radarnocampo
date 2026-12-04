@@ -142,6 +142,9 @@ export default function Inicio() {
             <span className="chave-txt">{offline ? 'OFF' : 'ON'}</span>
           </button>
           <BotaoTema />
+          <Link to="/config" className="btn-redondo" aria-label="Minha conta" title="Minha conta">
+            <Icone nome="conta" tam={20} />
+          </Link>
         </div>
       </header>
 

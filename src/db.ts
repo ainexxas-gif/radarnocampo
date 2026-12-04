@@ -138,6 +138,18 @@ export interface AnaliseSolo extends Base {
   observacoes: string | null
 }
 
+export type CategoriaProduto = 'inseticida' | 'fungicida' | 'herbicida' | 'foliar' | 'adubo' | 'variedade'
+
+/** Cadastro de produtos da empresa (o "CRM" de insumos): usado nas recomendações e nos relatórios. */
+export interface ProdutoCad extends Base {
+  categoria: CategoriaProduto
+  nome: string
+  ativo: string | null
+  fornecedor: string | null
+  dose_ha: string | null
+  observacoes: string | null
+}
+
 export interface Meta {
   chave: string
   valor: unknown
@@ -150,6 +162,7 @@ export const db = new Dexie('radarnocampo') as Dexie & {
   visitas: EntityTable<Visita, 'id'>
   fotos: EntityTable<Foto, 'id'>
   analises_solo: EntityTable<AnaliseSolo, 'id'>
+  produtos: EntityTable<ProdutoCad, 'id'>
   meta: EntityTable<Meta, 'chave'>
 }
 
@@ -164,10 +177,13 @@ db.version(1).stores({
 db.version(2).stores({
   analises_solo: 'id, cliente_id, propriedade_id, talhao_id, _sync, updated_at',
 })
+db.version(3).stores({
+  produtos: 'id, categoria, nome, _sync, updated_at',
+})
 
-export const TABELAS = ['clientes', 'propriedades', 'talhoes', 'visitas', 'fotos', 'analises_solo'] as const
+export const TABELAS = ['clientes', 'propriedades', 'talhoes', 'visitas', 'fotos', 'analises_solo', 'produtos'] as const
 /** Tabelas novas: se o SQL delas ainda não rodou no Supabase, a sincronização das outras continua. */
-export const TABELAS_NOVAS: readonly string[] = ['analises_solo']
+export const TABELAS_NOVAS: readonly string[] = ['analises_solo', 'produtos']
 export type NomeTabela = (typeof TABELAS)[number]
 
 export function novoId(): string {

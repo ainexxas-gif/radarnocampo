@@ -10,12 +10,17 @@
  *   texto    → texto curto
  *   data     → data (calcula dias após o plantio quando for a data do plantio)
  *   produtos → lista de produtos com quantidade (e recomendação, se pedir)
+ *   diagnosticos → grupos (plantas daninhas, pragas, doenças), cada um com vários itens
+ *   blocos   → tipos escolhidos (ex.: regulagem de adubo, calcário, sementes), cada um repetido por talhão
+ *   talhao   → nome do talhão (sugere os talhões da propriedade)
+ *   cadastro → seleção múltipla dos produtos cadastrados na aba Agronômica (ex.: adubos, variedades)
  * "se" mostra o campo só quando outro campo tiver um dos valores indicados.
  * "par" coloca o campo lado a lado com o seguinte.
  */
 import { CULTURAS } from './util'
+import type { CategoriaProduto } from './db'
 
-export type TipoCampo = 'select' | 'opcoes' | 'simnao' | 'multi' | 'numero' | 'texto' | 'data' | 'produtos'
+export type TipoCampo = 'select' | 'opcoes' | 'simnao' | 'multi' | 'numero' | 'texto' | 'data' | 'produtos' | 'diagnosticos' | 'blocos' | 'talhao' | 'cadastro'
 export interface Campo {
   id: string
   rotulo: string
@@ -27,6 +32,14 @@ export interface Campo {
   se?: { campo: string; valores: string[] }
   par?: boolean
   comRecomendacao?: boolean
+  /** cadastro: de qual grupo de produtos vêm as opções */
+  fonte?: CategoriaProduto
+  /** blocos: os tipos possíveis e os campos de cada um */
+  blocos?: { id: string; nome: string; campos: Campo[] }[]
+  /** blocos: um tipo só, sem a escolha no começo */
+  fixo?: boolean
+  /** texto/número: exemplo dentro do campo */
+  exemplo?: string
 }
 export interface Modelo {
   id: string
@@ -37,13 +50,23 @@ export interface Modelo {
 }
 
 export type Produto = { recomendacao?: string; produto: string; quantidade: string }
-export type Valor = string | string[] | Produto[]
+export type Diagnostico = { grupo: string; itens: string[] }
+export type Blocos = { tipos: string[]; itens: Record<string, Record<string, Valor>[]> }
+export type Valor = string | string[] | Produto[] | Diagnostico[] | Blocos
 export type Respostas = Record<string, Valor>
+
+export const GRUPOS_DIAGNOSTICO: Record<string, string[]> = {
+  'Plantas daninhas': ['Buva', 'Capim-amargoso', 'Capim-pé-de-galinha', 'Caruru', 'Corda-de-viola', 'Erva-quente', 'Leiteiro', 'Picão-preto', 'Tiririca', 'Trapoeraba', 'Milho tiguera'],
+  Pragas: ['Ácaro', 'Cigarrinha', 'Lagarta-do-cartucho', 'Helicoverpa', 'Lagarta-falsa-medideira', 'Mosca-branca', 'Percevejo-marrom', 'Percevejo-barriga-verde', 'Pulgão', 'Tripes', 'Vaquinha', 'Nematoides'],
+  Doenças: ['Antracnose', 'Ferrugem asiática', 'Mancha-alvo', 'Mancha-de-cercospora', 'Mofo-branco', 'Oídio', 'Enfezamentos', 'Cercosporiose', 'Mancha-branca', 'Podridão-de-colmo', 'Helmintosporiose'],
+}
 
 const ESTADO_NUTRICIONAL = ['Adequado', 'Deficiência leve', 'Deficiência severa', 'Excesso']
 const TIPOS_APLICACAO = ['Herbicida', 'Inseticida', 'Fungicida', 'Fertilizante foliar', 'Biológico', 'Outro']
 
 // Blocos que se repetem entre os relatórios
+const talhao: Campo = { id: 'talhao', rotulo: 'Talhão', tipo: 'talhao', obrigatorio: true }
+const complemento: Campo = { id: 'complemento', rotulo: 'Complemento', tipo: 'texto', exemplo: 'O que mais quiser registrar' }
 const cultura: Campo = { id: 'cultura', rotulo: 'Cultura', tipo: 'select', opcoes: CULTURAS, obrigatorio: true }
 const area: Campo = { id: 'area', rotulo: 'Área estimada', tipo: 'numero', unidade: 'ha', dica: 'Descreva em ha' }
 const dataPlantio: Campo = { id: 'data_plantio', rotulo: 'Data do plantio', tipo: 'data' }
@@ -80,16 +103,46 @@ export const MODELOS: Modelo[] = [
   {
     id: 'plantio',
     nome: 'Regulagem e acompanhamento de plantio',
-    resumo: 'Semente ou muda, população e espaçamento',
+    resumo: 'Regulagem de adubo, calcário e sementes por talhão',
     icone: 'broto',
     campos: [
-      { id: 'tipo_plantio', rotulo: 'Tipo', tipo: 'opcoes', opcoes: ['Semente', 'Muda'], obrigatorio: true },
-      { id: 'variedade', rotulo: 'Variedade', tipo: 'texto', obrigatorio: true },
-      { id: 'populacao', rotulo: 'População', tipo: 'numero', unidade: 'plantas/ha' },
-      { id: 'profundidade', rotulo: 'Profundidade', tipo: 'numero', unidade: 'cm', se: { campo: 'tipo_plantio', valores: ['Semente'] } },
-      { id: 'espacamento', rotulo: 'Espaçamento', tipo: 'texto', dica: 'Ex.: 0,50 m entre linhas' },
-      { id: 'plantas_m', rotulo: 'Plantas por metro', tipo: 'numero', unidade: 'plantas/m' },
-      { id: 'equipamento', rotulo: 'Equipamento', tipo: 'texto', se: { campo: 'tipo_plantio', valores: ['Semente'] } },
+      {
+        id: 'regulagens',
+        rotulo: 'Quais regulagens você vai registrar?',
+        tipo: 'blocos',
+        obrigatorio: true,
+        blocos: [
+          {
+            id: 'adubo',
+            nome: 'Regulagem de adubo',
+            campos: [
+              talhao,
+              { id: 'adubos', rotulo: 'Adubo utilizado', tipo: 'cadastro', fonte: 'adubo' },
+              { id: 'dose', rotulo: 'Dose utilizada', tipo: 'texto', exemplo: 'Ex.: 350 kg/ha', par: true },
+              { id: 'velocidade', rotulo: 'Velocidade de trabalho', tipo: 'texto', exemplo: 'Ex.: 6 km/h' },
+              complemento,
+            ],
+          },
+          {
+            id: 'calcario',
+            nome: 'Regulagem de calcário',
+            campos: [talhao, { id: 'dose', rotulo: 'Dose utilizada', tipo: 'texto', exemplo: 'Ex.: 2 t/ha', par: true }, { id: 'velocidade', rotulo: 'Velocidade de trabalho', tipo: 'texto', exemplo: 'Ex.: 8 km/h' }, complemento],
+          },
+          {
+            id: 'sementes',
+            nome: 'Regulagem de sementes',
+            campos: [
+              { id: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', opcoes: ['Semente', 'Muda'], obrigatorio: true },
+              talhao,
+              { id: 'variedades', rotulo: 'Variedade', tipo: 'cadastro', fonte: 'variedade' },
+              { id: 'populacao', rotulo: 'População', tipo: 'texto', exemplo: 'Ex.: 300 mil plantas/ha' },
+              { id: 'espacamento', rotulo: 'Espaçamento', tipo: 'texto', exemplo: 'Ex.: 0,50 m', par: true },
+              { id: 'plantas_m', rotulo: 'Plantas/m', tipo: 'numero', exemplo: 'Ex.: 14' },
+              complemento,
+            ],
+          },
+        ],
+      },
     ],
   },
   {
@@ -136,7 +189,7 @@ export const MODELOS: Modelo[] = [
       cultura,
       { id: 'populacao', rotulo: 'População', tipo: 'numero', unidade: 'plantas/ha' },
       { id: 'aplicacao_realizada', rotulo: 'Teve alguma aplicação realizada?', tipo: 'simnao', obrigatorio: true },
-      { id: 'diagnostico', rotulo: 'Diagnóstico', tipo: 'texto', obrigatorio: true },
+      { id: 'diagnosticos', rotulo: 'Diagnóstico', tipo: 'diagnosticos', obrigatorio: true },
       dataPlantio,
       { id: 'produtos', rotulo: 'Recomendação', tipo: 'produtos', comRecomendacao: true },
     ],
@@ -228,13 +281,58 @@ export const MODELOS: Modelo[] = [
       { id: 'danos_graos', rotulo: 'Presença de danos nos grãos', tipo: 'simnao' },
     ],
   },
+  {
+    id: 'analise_solo',
+    nome: 'Análise de solo',
+    resumo: 'Amostras por talhão: textura, CTC e método do P',
+    icone: 'regua',
+    campos: [
+      {
+        id: 'amostras',
+        rotulo: 'Amostras',
+        tipo: 'blocos',
+        fixo: true,
+        obrigatorio: true,
+        blocos: [
+          {
+            id: 'amostra',
+            nome: 'Amostra',
+            campos: [
+              talhao,
+              { id: 'identificacao', rotulo: 'Identificação da amostra', tipo: 'texto', exemplo: 'Ex.: A1' },
+              { id: 'textura', rotulo: 'Textura do solo', tipo: 'opcoes', opcoes: ['Arenoso', 'Textura média', 'Argiloso', 'Muito argiloso'] },
+              { id: 'ctc', rotulo: 'CTC', tipo: 'numero', unidade: 'cmolc/dm³', par: true },
+              { id: 'metodo_p', rotulo: 'Método do fósforo', tipo: 'select', opcoes: ['P Mehlich', 'P Rem', 'P Resina'] },
+              complemento,
+            ],
+          },
+        ],
+      },
+    ],
+  },
 ]
 
 export const modelo = (id: string | null | undefined) => MODELOS.find((m) => m.id === id)
 
-export const visivel = (c: Campo, r: Respostas) => !c.se || c.se.valores.includes(String(r[c.se.campo] ?? ''))
+export const visivel = (c: Campo, r: Record<string, Valor>) => !c.se || c.se.valores.includes(String(r[c.se.campo] ?? ''))
 
-const vazio = (v: Valor | undefined) => v == null || (typeof v === 'string' ? v.trim() === '' : v.length === 0)
+const vazio = (v: Valor | undefined): boolean => {
+  if (v == null) return true
+  if (typeof v === 'string') return v.trim() === ''
+  if (Array.isArray(v)) {
+    if (v.length && typeof v[0] === 'object' && 'grupo' in (v[0] as object)) return !(v as Diagnostico[]).some((d) => d.itens.length)
+    return v.length === 0
+  }
+  return !v.tipos?.length
+}
+
+/** Uma entrada de bloco (ex.: um talhão da regulagem) em texto. */
+function textoEntrada(campos: Campo[], e: Record<string, Valor>) {
+  return campos
+    .filter((c) => visivel(c, e) && !vazio(e[c.id]))
+    .map((c) => (c.id === 'talhao' ? String(e[c.id]) : `${c.rotulo}: ${textoValor(c, e[c.id])}`))
+    .join(' · ')
+}
 
 /** Campos obrigatórios que ainda faltam (só os visíveis). */
 export function faltando(m: Modelo, r: Respostas) {
@@ -248,6 +346,18 @@ export function textoValor(c: Campo, v: Valor | undefined): string {
     return (v as Produto[])
       .filter((p) => p.produto || p.recomendacao)
       .map((p) => [p.recomendacao, p.produto, p.quantidade && `qtd. ${p.quantidade}`].filter(Boolean).join(' · '))
+      .join('\n')
+  }
+  if (c.tipo === 'diagnosticos')
+    return (v as Diagnostico[])
+      .filter((d) => d.itens.length)
+      .map((d) => `${d.grupo}: ${d.itens.join(', ')}`)
+      .join('\n')
+  if (c.tipo === 'blocos') {
+    const b = v as Blocos
+    return (c.blocos ?? [])
+      .filter((x) => b.tipos.includes(x.id))
+      .flatMap((x) => (b.itens[x.id] ?? []).map((e) => `${c.fixo ? '' : x.nome + ' · '}${textoEntrada(x.campos, e)}`))
       .join('\n')
   }
   if (Array.isArray(v)) return (v as string[]).join(', ')

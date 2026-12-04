@@ -52,11 +52,11 @@ export default function Layout() {
               </span>
               Clientes
             </NavLink>
-            <NavLink to="/config">
+            <NavLink to="/agronomica" className={({ isActive }) => (isActive || /^\/(produtos|analises)/.test(pathname) ? 'active' : '')}>
               <span>
-                <Icone nome="conta" tam={20} />
+                <Icone nome="broto" tam={20} />
               </span>
-              Conta
+              Agronômica
             </NavLink>
           </div>
         </nav>

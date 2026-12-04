@@ -798,3 +798,42 @@ body:has(.entrada) { background: #071426; }
 .eb-lista .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
 .eb-lista small { display: block; font-weight: 400; font-size: 12.5px; color: var(--suave); }
 .eb-vazio { margin: 8px 10px; font-size: 14px; color: var(--suave); }
+
+/* v0.14 · aba Agronômica e produtos */
+.agro-calc { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; text-decoration: none; color: #fff; background: radial-gradient(120% 140% at 100% 0%, #1C4F86 0%, var(--mata) 45%, var(--mata-esc) 100%); box-shadow: var(--sombra); }
+.agro-calc > div { flex: 1; min-width: 0; }
+.agro-calc b { display: block; font-size: 16px; }
+.agro-calc small { display: block; font-size: 13px; color: #C9D8EA; margin-top: 2px; }
+.agro-calc-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(95,220,194,.16); color: #5FDCC2; flex: none; }
+.pilulas-chip { display: flex; flex-wrap: wrap; gap: 6px; }
+.pilulas-chip button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.pilulas-chip button.on { background: var(--mata); border-color: var(--mata); color: #fff; }
+.pilulas-chip i { font-style: normal; font-size: 11.5px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: rgba(22,163,138,.15); color: var(--verde-texto); }
+.pilulas-chip button.on i { background: rgba(255,255,255,.2); color: #fff; }
+.produtos-grade { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 700px) { .produtos-grade { grid-template-columns: 1fr 1fr; } }
+.produto-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--cartao); border: 1px solid var(--borda); box-shadow: var(--sombra); color: var(--texto); text-decoration: none; }
+.produto-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.produto-topo b { font-size: 17px; color: var(--mata-texto); }
+.produto-dose { flex: none; background: var(--mata); color: #fff; font-weight: 700; font-size: 13.5px; padding: 5px 10px; border-radius: 10px; }
+:root[data-theme=dark] .produto-dose { background: #2A5C94; }
+.produto-cat { align-self: flex-start; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1E5FB0; background: #E3EDF9; padding: 3px 9px; border-radius: 99px; }
+:root[data-theme=dark] .produto-cat { background: rgba(120,170,230,.16); color: #A9C8F0; }
+.produto-card p { margin: 0; font-size: 14px; }
+.produto-card small { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
+/* relatórios: diagnósticos, blocos por talhão e etiquetas */
+.diag-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.diag-topo b { font-size: 15px; color: var(--mata-texto); }
+.bloco-sec { margin: 6px 0 0; font-size: 16px; color: var(--mata-texto); display: flex; align-items: center; gap: 8px; }
+.bloco-sec::before { content: ''; width: 4px; height: 18px; border-radius: 4px; background: var(--verde); }
+.etiquetas { display: flex; flex-direction: column; gap: 8px; }
+.etq-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.etq { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; min-height: 34px; border-radius: 99px; background: rgba(22,163,138,.12); color: var(--verde-texto); font-weight: 700; font-size: 14px; }
+.etq button { width: 28px; height: 28px; border: 0; border-radius: 99px; background: transparent; color: inherit; display: grid; place-items: center; cursor: pointer; }
+.etq button:hover { background: rgba(22,163,138,.18); }
+.etq-add { display: flex; gap: 8px; align-items: center; }
+.etq-add input { flex: 1; min-width: 0; }
+.etq-add .botao { flex: none; min-height: 44px; }
+.etq-sug { display: flex; flex-wrap: wrap; gap: 6px; }
+.etq-sug button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: 99px; border: 1px dashed var(--borda); background: transparent; color: var(--suave); font-size: 13px; font-weight: 700; cursor: pointer; }
+.etq-sug button:hover { color: var(--verde-texto); border-color: var(--verde); }
