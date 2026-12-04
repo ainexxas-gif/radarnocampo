@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir, novoId, salvar, type Cliente, type Propriedade, type Talhao } from '../db'
+import { ativos, db, excluir, novoId, salvar, type Propriedade, type Talhao } from '../db'
 import { Avatar, Campo, Complemento, EscolhaUF, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { CULTURAS, num, pegarGps, safraAtual, txt } from '../util'
@@ -86,28 +86,16 @@ export default function PropriedadeForm() {
   }
 
   const somaTalhoes = linhas.reduce((s, l) => s + (num(l.area_ha) ?? 0), 0)
-  const produtorOk = !!clienteId || produtor.trim().length > 1
+  const produtorOk = !!clienteId
   const ok = produtorOk && f.nome.trim().length > 0
 
-  const sugestoes =
-    !clienteId && produtor.trim() && clientes ? clientes.filter((c) => sem(c.nome).includes(sem(produtor.trim()))).slice(0, 4) : []
+  const sugestoes = !clienteId && clientes ? clientes.filter((c) => !produtor.trim() || sem(`${c.nome} ${c.municipio ?? ''}`).includes(sem(produtor.trim()))).slice(0, 5) : []
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
     if (!ok || salvando) return
     setSalvando(true)
-    let cid = clienteId
-    if (!cid) {
-      cid = await salvar<Cliente>('clientes', {
-        nome: produtor.trim(),
-        cpf_cnpj: null,
-        telefone: null,
-        email: null,
-        municipio: txt(f.municipio),
-        uf: txt(f.uf),
-        observacoes: null,
-      })
-    }
+    const cid = clienteId
     const usarTalhoes = dividir && linhas.some((l) => l.nome.trim())
     const propId = await salvar<Propriedade>('propriedades', {
       id,
@@ -152,7 +140,7 @@ export default function PropriedadeForm() {
         <div className="bloco">
           <span className="bloco-titulo">
             <b>Produtor</b>
-            <small>Escolha um já cadastrado ou digite o nome de um novo</small>
+            <small>Escolha um produtor cadastrado ou cadastre um novo</small>
           </span>
           {cliente ? (
             <div className="produtor-sel">
@@ -169,25 +157,33 @@ export default function PropriedadeForm() {
             </div>
           ) : (
             <>
-              <label className="campo">
-                <span>Nome do produtor</span>
-                <input value={produtor} onChange={(e) => setProdutor(e.target.value)} placeholder="Ex.: João da Silva" autoComplete="off" />
-                <em>Obrigatório</em>
+              <label className="busca clara">
+                <Icone nome="busca" tam={18} />
+                <input value={produtor} onChange={(e) => setProdutor(e.target.value)} placeholder="Buscar produtor cadastrado" autoComplete="off" />
               </label>
-              {sugestoes.length > 0 && (
+              {sugestoes.length > 0 ? (
                 <div className="sugestoes">
                   {sugestoes.map((c) => (
                     <button type="button" key={c.id} onClick={() => setClienteId(c.id)}>
-                      <Avatar nome={c.nome} /> <span>{c.nome}</span>
+                      <Avatar nome={c.nome} />
+                      <span style={{ flex: 1 }}>
+                        {c.nome}
+                        {(c.municipio || c.status === 'prospect') && (
+                          <small className="suave" style={{ display: 'block', fontWeight: 400, fontSize: 12.5 }}>
+                            {[c.status === 'prospect' ? 'Prospect' : null, c.municipio].filter(Boolean).join(' · ')}
+                          </small>
+                        )}
+                      </span>
                     </button>
                   ))}
                 </div>
+              ) : (
+                <p className="dica" style={{ textAlign: 'left' }}>{produtor.trim() ? 'Nenhum produtor com esse nome.' : 'Nenhum produtor cadastrado ainda.'}</p>
               )}
-              {produtor.trim().length > 1 && sugestoes.every((c) => sem(c.nome) !== sem(produtor.trim())) && (
-                <p className="dica" style={{ textAlign: 'left' }}>
-                  <Icone nome="mais" tam={13} /> Novo produtor: <b>{produtor.trim()}</b>. Dá para completar telefone e CPF depois.
-                </p>
-              )}
+              <Link to="/clientes/novo?volta=areas/nova" className="botao claro largo">
+                <Icone nome="mais" tam={18} /> Cadastrar novo produtor
+              </Link>
+              <em className="obrig" style={{ fontSize: 12.5, color: 'var(--suave)', fontStyle: 'normal' }}>Obrigatório</em>
             </>
           )}
         </div>

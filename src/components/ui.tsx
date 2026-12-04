@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { TIPOS_VISITA, UFS } from '../util'
 import type { TipoVisita, Visita } from '../db'
-import { contarPendentes, ouvirSync, sincronizar, type EstadoSync } from '../sync'
+import { contarPendentes, ouvirSync, type EstadoSync } from '../sync'
 import { supabase } from '../supabase'
 import { Icone } from './Icone'
+import { useModoOffline } from '../offline'
+import { modelo } from '../relatorios'
 
 export function Campo(props: {
   rotulo: string
@@ -112,7 +114,9 @@ export function Pendente({ sync }: { sync: 0 | 1 }) {
   return sync === 1 ? <span className="chip ambar">Não enviado</span> : null
 }
 
-export function ChipTipo({ tipo }: { tipo: TipoVisita }) {
+export function ChipTipo({ tipo, assunto }: { tipo: TipoVisita; assunto?: string | null }) {
+  const m = tipo === 'tecnica' ? modelo(assunto) : undefined
+  if (m) return <span className="chip tipo">{m.nome}</span>
   return <span className="chip tipo">{tipo === 'tecnica' ? 'Visita técnica' : tipo === 'negocio' ? 'Negócio' : 'Relacionamento'}</span>
 }
 
@@ -147,7 +151,7 @@ export function CartaoVisita(props: {
       <div className="cv-corpo">
         <div className="cv-info">
           <div className="cv-chips">
-            <ChipTipo tipo={v.tipo} />
+            <ChipTipo tipo={v.tipo} assunto={v.assunto} />
             {props.status}
             {!props.agendada && <Pendente sync={v._sync} />}
           </div>
@@ -217,22 +221,24 @@ export function useEstadoSync() {
   useEffect(() => ouvirSync(setSt), [])
   const pendentes = useLiveQuery(() => contarPendentes(), [], 0)
   const conectado = !!supabase()
+  const offline = useModoOffline()
   let texto = 'Tudo sincronizado'
   let cls = ''
-  if (!online) [texto, cls] = [pendentes ? `Sem sinal · ${pendentes} a enviar` : 'Sem sinal · salvo no aparelho', 'off']
+  if (offline) [texto, cls] = [pendentes ? `Modo offline · ${pendentes} a enviar` : 'Modo offline · salvo no aparelho', 'off']
+  else if (!online) [texto, cls] = [pendentes ? `Sem sinal · ${pendentes} a enviar` : 'Sem sinal · salvo no aparelho', 'off']
   else if (st.rodando) [texto, cls] = ['Sincronizando…', 'pend']
   else if (st.erro) [texto, cls] = ['Erro ao sincronizar', 'erro']
   else if (!conectado) [texto, cls] = ['Salvo no aparelho', 'off']
   else if (pendentes) [texto, cls] = [`${pendentes} a enviar`, 'pend']
-  return { texto, cls, pendentes, st }
+  return { texto, cls, pendentes, st, offline }
 }
 
 export function PontoSync() {
   const { texto, cls, st } = useEstadoSync()
   return (
-    <button className={'ponto-sync ' + cls} onClick={() => sincronizar()} title={st.erro ?? 'Toque para sincronizar agora'}>
+    <Link to="/sincronizacao" className={'ponto-sync ' + cls} title={st.erro ?? 'Ver o que falta enviar'} style={{ textDecoration: 'none' }}>
       <i /> {texto}
-    </button>
+    </Link>
   )
 }
 

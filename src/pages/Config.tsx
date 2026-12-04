@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAcesso } from '../acesso'
+import { ativarBiometria, biometriaAtiva, biometriaDisponivel, desativarBiometria } from '../biometria'
 import { configSupabase, salvarConfigSupabase, servidorFixo, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
 import { Campo, PontoSync } from '../components/ui'
@@ -22,6 +23,25 @@ export default function Config() {
   const [qs] = useSearchParams()
   const [msg, setMsg] = useState(qs.get('link') === 'expirado' ? 'Esse link expirou ou já foi usado. Use "Esqueci minha senha" para receber outro.' : '')
   const acesso = useAcesso()
+  const [bioPode, setBioPode] = useState(false)
+  const [bioOn, setBioOn] = useState(!!biometriaAtiva())
+  useEffect(() => {
+    biometriaDisponivel().then(setBioPode)
+  }, [])
+  async function trocarBiometria(email: string, nomeU: string) {
+    if (bioOn) {
+      desativarBiometria()
+      setBioOn(false)
+      return
+    }
+    try {
+      await ativarBiometria(email, nomeU)
+      setBioOn(true)
+      setMsg('Pronto! Na próxima vez que abrir o app, é só usar a digital ou o Face ID.')
+    } catch {
+      setMsg('Não deu para ativar a biometria neste aparelho.')
+    }
+  }
   const [st, setSt] = useState<EstadoSync | null>(null)
   const [, forcar] = useState(0)
   const [tema, setTema] = useState(temaSalvo())
@@ -88,6 +108,7 @@ export default function Config() {
       return
     }
     setConfirmaSair(0)
+    desativarBiometria()
     await supabase()?.auth.signOut()
     await limparDadosLocais()
     setMsg('Você saiu. Os dados deste aparelho foram apagados.')
@@ -158,6 +179,15 @@ export default function Config() {
             </span>
             <Icone nome="seta" tam={18} />
           </button>
+          {bioPode && (
+            <button className={'interruptor linha-acao' + (bioOn ? ' on' : '')} onClick={() => trocarBiometria(sessao.user.email ?? '', nomeU)} aria-pressed={bioOn} style={{ width: '100%', border: '1px solid var(--borda)', padding: '10px 14px' }}>
+              <div>
+                <b>Entrar com digital / Face ID</b>
+                <small>Destrava o app neste celular sem digitar a senha</small>
+              </div>
+              <i />
+            </button>
+          )}
           {temaBtn}
           {confirmaSair > 0 && (
             <p className="alerta">

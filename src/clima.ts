@@ -1,3 +1,4 @@
+import { podeUsarRede } from './offline'
 import { useEffect, useState } from 'react'
 import { pegarGps } from './util'
 import type { NomeIcone } from './components/Icone'
@@ -74,7 +75,7 @@ export function useClima() {
   useEffect(() => {
     const c = lerCache()
     if (c && Date.now() - c.em < 30 * 60_000) return
-    if (!navigator.onLine) return
+    if (!podeUsarRede()) return
     buscar()
       .then(setClima)
       .catch(() => setErro(true))

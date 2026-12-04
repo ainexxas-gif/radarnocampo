@@ -5,7 +5,8 @@ import { ativos, db } from '../db'
 import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
-import { fmtData, fmtDia, TIPOS_VISITA } from '../util'
+import { fmtData, fmtDia, fmtHora, TIPOS_VISITA } from '../util'
+import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
 function FotoVisita({ blob, caminho }: { blob?: Blob; caminho: string | null }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -52,13 +53,16 @@ export default function VisitaDetalhe() {
       </div>
     )
 
+  const mod = v.tipo === 'tecnica' ? modelo(v.assunto) : undefined
+  const rel = mod ? linhasRelatorio(mod, (v.respostas as Respostas) ?? {}) : []
   const resumo = [
-    `*Visita ${TIPOS_VISITA[v.tipo].toLowerCase()}* · ${fmtData(v.data_hora)}`,
+    `*${mod ? mod.nome : 'Visita ' + TIPOS_VISITA[v.tipo].toLowerCase()}* · ${fmtData(v.data_hora)}`,
     d.cliente && `Cliente: ${d.cliente.nome}`,
     d.prop && `Propriedade: ${d.prop.nome}`,
     d.talhao && `Talhão: ${d.talhao.nome}${d.talhao.cultura ? ' (' + d.talhao.cultura + ')' : ''}`,
     v.estadio && `Estádio: ${v.estadio}`,
-    v.observacoes && `\n*Observações*\n${v.observacoes}`,
+    rel.length > 0 && '\n' + rel.map(([k, x]) => `${k}: ${x}`).join('\n'),
+    v.observacoes && `\n*${mod ? 'Complemento' : 'Observações'}*\n${v.observacoes}`,
     v.recomendacoes && `\n*Recomendações*\n${v.recomendacoes}`,
     v.proxima_visita && `\nPróxima visita: ${fmtDia(v.proxima_visita)}`,
   ]
@@ -70,17 +74,34 @@ export default function VisitaDetalhe() {
   const linhas: [string, React.ReactNode][] = [
     ['Propriedade', d.prop && <Link to={`/propriedades/${d.prop.id}`}>{d.prop.nome}</Link>],
     ['Talhão', d.talhao && `${d.talhao.nome}${d.talhao.cultura ? ' · ' + d.talhao.cultura : ''}`],
+    ['Assunto', mod?.nome],
     ['Data e hora', fmtData(v.data_hora)],
     [
       'Check-in',
       v.checkin_lat != null && (
         <a href={`https://www.google.com/maps?q=${v.checkin_lat},${v.checkin_lng}`} target="_blank" rel="noreferrer">
-          Ver no mapa · precisão de {v.checkin_precisao_m} m
+          {v.checkin_em ? fmtHora(v.checkin_em) + ' · ' : ''}ver no mapa · precisão de {v.checkin_precisao_m} m
         </a>
       ),
     ],
+    [
+      'Check-out',
+      v.checkout_em &&
+        (v.checkout_lat != null ? (
+          <a href={`https://www.google.com/maps?q=${v.checkout_lat},${v.checkout_lng}`} target="_blank" rel="noreferrer">
+            {fmtHora(v.checkout_em)} · ver no mapa
+          </a>
+        ) : (
+          `${fmtHora(v.checkout_em)} · sem GPS`
+        )),
+    ],
+    [
+      'Tempo na visita',
+      v.checkin_em && v.checkout_em ? `${Math.max(1, Math.round((new Date(v.checkout_em).getTime() - new Date(v.checkin_em).getTime()) / 60000))} min` : null,
+    ],
+    ...rel,
     ['Estádio da cultura', v.estadio],
-    ['Observações de campo', v.observacoes],
+    [mod ? 'Complemento' : 'Observações de campo', v.observacoes],
     ['Recomendações', v.recomendacoes],
     ['Produtos de interesse', v.produtos_interesse],
     ['Valor estimado', v.valor_estimado != null ? v.valor_estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : null],
@@ -92,7 +113,7 @@ export default function VisitaDetalhe() {
       <TopoBranco titulo={d.cliente?.nome ?? 'Visita'} sub={v.tipo === 'tecnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[v.tipo].toLowerCase()}`} voltar={`/clientes/${v.cliente_id}`} seta />
       <div className="miolo form pilha">
         <div className="cv-chips">
-          <ChipTipo tipo={v.tipo} />
+          <ChipTipo tipo={v.tipo} assunto={v.assunto} />
           <span className="chip verde">Concluída</span>
           <Pendente sync={v._sync} />
         </div>
@@ -102,7 +123,7 @@ export default function VisitaDetalhe() {
             .map(([k, x]) => (
               <div key={k}>
                 <small>{k}</small>
-                <b className={k.startsWith('Observ') || k.startsWith('Recom') ? 'largo' : ''}>{x}</b>
+                <b className={/Observ|Recom|Complemento/.test(k) || (typeof x === 'string' && x.length > 40) ? 'largo' : ''}>{x}</b>
               </div>
             ))}
         </div>

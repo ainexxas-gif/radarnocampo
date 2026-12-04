@@ -19,6 +19,16 @@ export interface Cliente extends Base {
   municipio: string | null
   uf: string | null
   observacoes: string | null
+  /** cliente (já compra) ou prospect (ainda não) */
+  status?: 'cliente' | 'prospect' | null
+  inscricao_estadual?: string | null
+  cultura_principal?: string | null
+  culturas_secundarias?: string[] | null
+  cep?: string | null
+  logradouro?: string | null
+  numero?: string | null
+  bairro?: string | null
+  complemento?: string | null
 }
 
 export interface Propriedade extends Base {
@@ -58,6 +68,14 @@ export interface Visita extends Base {
   checkin_lat: number | null
   checkin_lng: number | null
   checkin_precisao_m: number | null
+  /** Hora do check-in (abriu a visita) e do check-out (salvou o relatório) */
+  checkin_em?: string | null
+  checkout_lat?: number | null
+  checkout_lng?: number | null
+  checkout_em?: string | null
+  /** Assunto da visita técnica (id do modelo em relatorios.ts) e as respostas do relatório */
+  assunto?: string | null
+  respostas?: Record<string, unknown> | null
   estadio: string | null
   observacoes: string | null
   recomendacoes: string | null

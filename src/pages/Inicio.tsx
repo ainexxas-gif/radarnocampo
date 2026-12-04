@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, getMeta } from '../db'
+import { definirModoOffline, useModoOffline } from '../offline'
+import { modelo } from '../relatorios'
+import type { Rascunho } from '../rascunho'
 import { hojeLocal } from '../util'
 import { CartaoVisita, PontoSync, useEstadoSync } from '../components/ui'
 import { Icone } from '../components/Icone'
@@ -71,7 +74,9 @@ export default function Inicio() {
   useEffect(() => {
     getMeta<string>('nome_usuario').then((n) => setNome(n?.split(' ')[0] ?? ''))
   }, [])
-  const { pendentes } = useEstadoSync()
+  const { pendentes, st } = useEstadoSync()
+  const offline = useModoOffline()
+  const rascunho = useLiveQuery(async () => ((await db.meta.get('rascunho_visita'))?.valor as Rascunho | undefined) ?? null, [])
   const d = useLiveQuery(async () => {
     const clientes = ativos(await db.clientes.toArray())
     const props = ativos(await db.propriedades.toArray())
@@ -127,6 +132,15 @@ export default function Inicio() {
             </h1>
             <PontoSync />
           </div>
+          <button
+            className={'btn-redondo btn-offline' + (offline ? ' on' : '')}
+            onClick={() => definirModoOffline(!offline)}
+            aria-pressed={offline}
+            aria-label={offline ? 'Desligar modo offline' : 'Ligar modo offline'}
+            title={offline ? 'Modo offline ligado' : 'Ficar offline'}
+          >
+            <Icone nome={offline ? 'semsinal' : 'nuvem'} tam={20} />
+          </button>
           <Link to="/config" className="btn-redondo claro" aria-label="Minha conta">
             <Icone nome="conta" tam={22} />
           </Link>
@@ -134,6 +148,29 @@ export default function Inicio() {
       </header>
 
       <div className="miolo">
+        {offline && (
+          <div className="faixa-offline">
+            <Icone nome="semsinal" tam={20} />
+            <span>Modo offline: o app não usa internet e guarda tudo no aparelho.</span>
+            <button className="botao peq branco" onClick={() => definirModoOffline(false)}>
+              Desligar
+            </button>
+          </div>
+        )}
+        {rascunho && (
+          <Link to="/visitas/nova" className="pendente-card">
+            <span className="assunto-ico">
+              <Icone nome="relatorio" tam={20} />
+            </span>
+            <div>
+              <b>Relatório pendente</b>
+              <small>
+                {[d.nomes.get(rascunho.f.cliente_id ?? ''), modelo(rascunho.f.assunto)?.nome].filter(Boolean).join(' · ') || 'Visita em andamento'} · toque para finalizar
+              </small>
+            </div>
+            <Icone nome="seta" tam={18} />
+          </Link>
+        )}
         <div className="acoes-rapidas">
           <Link to="/visitas/nova" className="botao sinal">
             <Icone nome="calmais" tam={20} /> Registrar visita
@@ -158,12 +195,14 @@ export default function Inicio() {
         </Link>
 
         <div className="pilha" style={{ marginTop: 12 }}>
-          <Link to="/config" className="linha-acao">
-            <Icone nome="pastasync" tam={20} />
-            <span>Sincronização pendente</span>
-            {pendentes > 0 && <b className="contador ambar num">{pendentes}</b>}
-            <Icone nome="seta" tam={18} />
-          </Link>
+          {(pendentes > 0 || st.rodando || st.erro) && (
+            <Link to="/sincronizacao" className="linha-acao">
+              <Icone nome="pastasync" tam={20} />
+              <span>{st.rodando ? 'Sincronizando…' : st.erro ? 'Erro ao sincronizar' : offline ? 'Guardado para enviar depois' : 'Sincronização pendente'}</span>
+              {pendentes > 0 && <b className="contador ambar num">{pendentes}</b>}
+              <Icone nome="seta" tam={18} />
+            </Link>
+          )}
           <Link to="/areas" className="linha-acao">
             <Icone nome="alerta" tam={20} />
             <span>Áreas sem visita há 30 dias</span>

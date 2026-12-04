@@ -47,6 +47,10 @@ export default function ClienteDetalhe() {
                 {[c.municipio, c.uf].filter(Boolean).join(' - ') || 'Município não informado'}
                 {c.cpf_cnpj ? ` · ${c.cpf_cnpj}` : ''}
               </p>
+              <div className="cv-chips" style={{ marginTop: 6 }}>
+                <span className={'chip ' + (c.status === 'prospect' ? 'ambar' : 'sinal')}>{c.status === 'prospect' ? 'Prospect' : 'Cliente'}</span>
+                {c.cultura_principal && <span className="chip vidro">{c.cultura_principal}</span>}
+              </div>
             </div>
           </div>
           <div className="acoes-ceu">
@@ -86,14 +90,41 @@ export default function ClienteDetalhe() {
             <Pendente sync={c._sync} />
           </div>
         )}
-        {c.observacoes && (
-          <div className="resumo" style={{ marginTop: 12 }}>
-            <div>
-              <small>Observações</small>
-              <b className="largo">{c.observacoes}</b>
-            </div>
-          </div>
-        )}
+        {(() => {
+          const end = [[c.logradouro, c.numero].filter(Boolean).join(', '), c.complemento, c.bairro, [c.municipio, c.uf].filter(Boolean).join(' - '), c.cep && `CEP ${c.cep}`].filter(Boolean).join(' · ')
+          const linhas: [string, string | null | undefined][] = [
+            ['Telefone', c.telefone],
+            ['E-mail', c.email],
+            ['CPF / CNPJ', c.cpf_cnpj],
+            ['Inscrição estadual', c.inscricao_estadual],
+            ['Culturas', [c.cultura_principal, ...(c.culturas_secundarias ?? [])].filter(Boolean).join(', ')],
+            ['Endereço', end],
+            ['Observações', c.observacoes],
+          ]
+          const vis = linhas.filter(([, x]) => x)
+          const faltam = !c.cpf_cnpj || !c.email || !end
+          return (
+            <>
+              {vis.length > 0 && (
+                <div className="resumo" style={{ marginTop: 12 }}>
+                  {vis.map(([k, x]) => (
+                    <div key={k}>
+                      <small>{k}</small>
+                      <b className={k === 'Endereço' || k === 'Observações' ? 'largo' : ''}>{x}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {faltam && (
+                <Link to={`/clientes/${c.id}/editar`} className="linha-acao" style={{ marginTop: 10 }}>
+                  <Icone nome="editar" tam={20} />
+                  <span>Completar cadastro</span>
+                  <Icone nome="seta" tam={18} />
+                </Link>
+              )}
+            </>
+          )
+        })()}
 
         <div className="secao">
           <div>

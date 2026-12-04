@@ -1,3 +1,4 @@
+import { modoOffline, podeUsarRede } from './offline'
 import { db, getMeta, setMeta, registrarAgendadorSync, TABELAS, type NomeTabela } from './db'
 import { supabase } from './supabase'
 
@@ -117,7 +118,7 @@ async function receber(tabela: NomeTabela) {
 
 export async function sincronizar(): Promise<void> {
   if (estado.rodando) return
-  if (!navigator.onLine) return
+  if (!podeUsarRede()) return
   const sb = supabase()
   if (!sb) return
   setEstado({ rodando: true, erro: null })
@@ -150,6 +151,16 @@ registrarAgendadorSync(() => {
 
 export function iniciarSyncAutomatico() {
   window.addEventListener('online', () => sincronizar())
+  // Ao desligar o modo offline, envia o que ficou guardado; ao ligar, para de renovar o login pela rede
+  window.addEventListener('modo-offline', () => {
+    const sb = supabase()
+    if (modoOffline()) sb?.auth.stopAutoRefresh()
+    else {
+      sb?.auth.startAutoRefresh()
+      sincronizar()
+    }
+  })
+  if (modoOffline()) supabase()?.auth.stopAutoRefresh()
   setInterval(sincronizar, 60_000)
   sincronizar()
 }

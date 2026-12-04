@@ -15,6 +15,7 @@ import Areas from './pages/Areas'
 import Admin from './pages/Admin'
 import Equipe from './pages/Equipe'
 import DefinirSenha from './pages/DefinirSenha'
+import Sincronizacao from './pages/Sincronizacao'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="admin" element={<Admin />} />
           <Route path="equipe" element={<Equipe />} />
           <Route path="definir-senha" element={<DefinirSenha />} />
+          <Route path="sincronizacao" element={<Sincronizacao />} />
         </Route>
       </Routes>
     </HashRouter>

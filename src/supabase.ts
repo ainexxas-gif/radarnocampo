@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { modoOffline } from './offline'
 
 /**
  * Endereço e chave pública do Supabase.
@@ -47,6 +48,6 @@ export function supabase(): SupabaseClient | null {
   if (cliente) return cliente
   const { url, key } = configSupabase()
   if (!url || !key) return null
-  cliente = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
+  cliente = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: !modoOffline() } })
   return cliente
 }

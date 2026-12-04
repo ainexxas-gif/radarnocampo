@@ -39,6 +39,7 @@ Arquivos até agora (rode os que ainda não rodou, em ordem; rodar de novo não 
 | `0001_cadastro_e_visitas.sql` | Cria as tabelas, as regras de segurança e o local das fotos |
 | `0002_safra_na_propriedade.sql` | Guarda a **safra** e a **cultura principal** em cada propriedade (versão 0.4) |
 | `0003_acesso_por_convite.sql` | Acesso só por convite, super-admin e suspensão de empresas (veja [CONVITES.md](CONVITES.md)) |
+| `0004_relatorios_e_produtor.sql` | Relatório por assunto, check-in/check-out e cadastro completo do produtor (versão 0.7) |
 
 ## 3. Ajustar o login por e-mail
 

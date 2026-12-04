@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { aplicarTema, temaSalvo } from '../tema'
 import { Icone } from './Icone'
+import { Portao } from './Portao'
 
 export default function Layout() {
   const { pathname } = useLocation()
@@ -16,9 +17,10 @@ export default function Layout() {
     window.scrollTo(0, 0)
   }, [pathname])
   // Formulários e a tela de entrada escondem a barra de baixo
-  const semAbas = /\/(nova|novo|editar|definir-senha)$/.test(pathname) || pathname.endsWith('/nova')
+  const semAbas = /\/(nova|novo|editar|definir-senha|sincronizacao)$/.test(pathname) || pathname.endsWith('/nova')
 
   return (
+    <Portao>
     <div className="app">
       <main style={semAbas ? { paddingBottom: 0 } : undefined}>
         <Outlet />
@@ -54,5 +56,6 @@ export default function Layout() {
         </nav>
       )}
     </div>
+    </Portao>
   )
 }
