@@ -23,9 +23,8 @@ export default function ClienteDetalhe() {
       </div>
     )
   const fone = c.telefone?.replace(/\D/g, '')
-  const ids = new Set(d.props.map((p) => p.id))
   const area = d.props.reduce((s, p) => s + (p.area_total_ha ?? 0), 0)
-  const nomeProp = new Map(d.props.map((p) => [p.id, p.nome]))
+  const propPor = new Map(d.props.map((p) => [p.id, p]))
 
   return (
     <>
@@ -152,7 +151,7 @@ export default function ClienteDetalhe() {
           <ul className="lista">
             {d.visitas.map((v) => (
               <li key={v.id}>
-                <CartaoVisita v={v} nome={v.propriedade_id && ids.has(v.propriedade_id) ? nomeProp.get(v.propriedade_id)! : c.nome} local={v.observacoes} />
+                <CartaoVisita v={v} nome={c.nome} local={v.propriedade_id && propPor.get(v.propriedade_id) ? [propPor.get(v.propriedade_id)!.nome, propPor.get(v.propriedade_id)!.municipio].filter(Boolean).join(' · ') : null} />
               </li>
             ))}
           </ul>

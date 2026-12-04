@@ -146,7 +146,7 @@ export default function PropriedadeDetalhe() {
         ) : (
           <div className="pilha">
             {d.visitas.slice(0, 20).map((v) => (
-              <CartaoVisita key={v.id} v={v} nome={d.talhoes.find((t) => t.id === v.talhao_id)?.nome ?? 'Propriedade inteira'} />
+              <CartaoVisita key={v.id} v={v} nome={d.cliente?.nome ?? 'Produtor'} local={[p.nome, d.talhoes.find((t) => t.id === v.talhao_id)?.nome ?? 'propriedade inteira', p.municipio].filter(Boolean).join(' · ')} />
             ))}
           </div>
         )}

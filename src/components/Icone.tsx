@@ -60,9 +60,9 @@ export function Radar({ tam = 36 }: { tam?: number }) {
     <svg width={tam} height={tam} viewBox="0 0 64 64" aria-hidden="true" className="radar">
       <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" strokeWidth="5" opacity=".95" />
       <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="4" opacity=".55" />
-      <path d="M32 32 L32 6 A26 26 0 0 1 54.5 19 Z" fill="#C6F15A" opacity=".35" />
+      <path d="M32 32 L32 6 A26 26 0 0 1 54.5 19 Z" fill="#16A38A" opacity=".35" />
       <circle cx="32" cy="32" r="4.5" fill="currentColor" />
-      <circle cx="45" cy="17" r="5.5" fill="#C6F15A" />
+      <circle cx="45" cy="17" r="5.5" fill="#16A38A" />
     </svg>
   )
 }

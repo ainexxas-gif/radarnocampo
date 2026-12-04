@@ -113,8 +113,7 @@ export function Pendente({ sync }: { sync: 0 | 1 }) {
 }
 
 export function ChipTipo({ tipo }: { tipo: TipoVisita }) {
-  const cls = tipo === 'tecnica' ? 'azul' : tipo === 'negocio' ? 'verde' : 'azul-claro'
-  return <span className={'chip ' + cls}>{tipo === 'tecnica' ? 'Visita técnica' : tipo === 'negocio' ? 'Negócio' : 'Relacionamento'}</span>
+  return <span className="chip tipo">{tipo === 'tecnica' ? 'Visita técnica' : tipo === 'negocio' ? 'Negócio' : 'Relacionamento'}</span>
 }
 
 export function iniciais(nome: string) {
@@ -142,6 +141,7 @@ export function CartaoVisita(props: {
   const conteudo = (
     <>
       <div className="cv-titulo">
+        <Icone nome="conta" tam={18} />
         <span>{props.nome}</span>
       </div>
       <div className="cv-corpo">

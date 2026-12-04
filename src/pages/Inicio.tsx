@@ -110,8 +110,8 @@ export default function Inicio() {
     const p = v.propriedade_id ? d.propPorId.get(v.propriedade_id) : undefined
     const t = v.talhao_id ? d.talPorId.get(v.talhao_id) : undefined
     return {
-      nome: t && p ? `${p.nome} · ${t.nome}` : (p?.nome ?? d.nomes.get(v.cliente_id) ?? 'Visita'),
-      local: [d.nomes.get(v.cliente_id), p?.municipio].filter(Boolean).join(' · ') || null,
+      nome: d.nomes.get(v.cliente_id) ?? 'Produtor',
+      local: [p?.nome, t?.nome, p?.municipio].filter(Boolean).join(' · ') || null,
     }
   }
   const h = new Date().getHours()
