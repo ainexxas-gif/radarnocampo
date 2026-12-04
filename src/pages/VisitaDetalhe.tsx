@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
 import { supabase } from '../supabase'
-import { Cabecalho, ChipTipo, Info, Pendente, Vazio } from '../components/ui'
+import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { fmtData, fmtDia, TIPOS_VISITA } from '../util'
 
@@ -45,10 +45,15 @@ export default function VisitaDetalhe() {
   }, [id])
   if (!d) return null
   const v = d.v
-  if (!v || v.deleted_at) return <div className="pagina"><Vazio>Visita não encontrada.</Vazio></div>
+  if (!v || v.deleted_at)
+    return (
+      <div className="miolo form">
+        <Vazio>Visita não encontrada.</Vazio>
+      </div>
+    )
 
   const resumo = [
-    `*Visita ${TIPOS_VISITA[v.tipo].toLowerCase()}* – ${fmtData(v.data_hora)}`,
+    `*Visita ${TIPOS_VISITA[v.tipo].toLowerCase()}* · ${fmtData(v.data_hora)}`,
     d.cliente && `Cliente: ${d.cliente.nome}`,
     d.prop && `Propriedade: ${d.prop.nome}`,
     d.talhao && `Talhão: ${d.talhao.nome}${d.talhao.cultura ? ' (' + d.talhao.cultura + ')' : ''}`,
@@ -62,62 +67,65 @@ export default function VisitaDetalhe() {
   const fone = d.cliente?.telefone?.replace(/\D/g, '')
   const linkWhats = `https://wa.me/${fone ? '55' + fone : ''}?text=${encodeURIComponent(resumo)}`
 
+  const linhas: [string, React.ReactNode][] = [
+    ['Propriedade', d.prop && <Link to={`/propriedades/${d.prop.id}`}>{d.prop.nome}</Link>],
+    ['Talhão', d.talhao && `${d.talhao.nome}${d.talhao.cultura ? ' · ' + d.talhao.cultura : ''}`],
+    ['Data e hora', fmtData(v.data_hora)],
+    [
+      'Check-in',
+      v.checkin_lat != null && (
+        <a href={`https://www.google.com/maps?q=${v.checkin_lat},${v.checkin_lng}`} target="_blank" rel="noreferrer">
+          Ver no mapa · precisão de {v.checkin_precisao_m} m
+        </a>
+      ),
+    ],
+    ['Estádio da cultura', v.estadio],
+    ['Observações de campo', v.observacoes],
+    ['Recomendações', v.recomendacoes],
+    ['Produtos de interesse', v.produtos_interesse],
+    ['Valor estimado', v.valor_estimado != null ? v.valor_estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : null],
+    ['Próxima visita', v.proxima_visita ? fmtDia(v.proxima_visita) : null],
+  ]
+
   return (
-    <div className="pagina">
-      <Cabecalho
-        titulo=""
-        voltar={`/clientes/${v.cliente_id}`}
-        acao={
-          <Link to={`/visitas/${v.id}/editar`} className="botao pequeno contorno">
-            <Icone nome="editar" tam={16} /> Editar
-          </Link>
-        }
-      />
-      <div className="cartao">
-        <div>
-          <ChipTipo tipo={v.tipo} /> <Pendente sync={v._sync} />
-          <h1 style={{ margin: '8px 0 2px', fontSize: 22, lineHeight: 1.15, overflowWrap: 'anywhere' }}>
-            {d.cliente ? <Link to={`/clientes/${d.cliente.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{d.cliente.nome}</Link> : 'Cliente'}
-          </h1>
-          <small style={{ color: 'var(--suave)' }}>
-            {fmtData(v.data_hora)}
-            {d.prop && <> · {d.prop.nome}</>}
-            {d.talhao && <> · {d.talhao.nome}{d.talhao.cultura ? ` (${d.talhao.cultura})` : ''}</>}
-          </small>
+    <>
+      <TopoBranco titulo={d.cliente?.nome ?? 'Visita'} sub={v.tipo === 'tecnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[v.tipo].toLowerCase()}`} voltar={`/clientes/${v.cliente_id}`} seta />
+      <div className="miolo form pilha">
+        <div className="cv-chips">
+          <ChipTipo tipo={v.tipo} />
+          <span className="chip verde">Concluída</span>
+          <Pendente sync={v._sync} />
         </div>
-        <div className="info-grade">
-          <Info rotulo="Estádio" valor={v.estadio} />
-          <Info rotulo="Próxima visita" valor={fmtDia(v.proxima_visita)} />
-          <Info
-            rotulo="Check-in"
-            valor={
-              v.checkin_lat != null && (
-                <a href={`https://www.google.com/maps?q=${v.checkin_lat},${v.checkin_lng}`} target="_blank" rel="noreferrer">
-                  Ver no mapa (±{v.checkin_precisao_m} m)
-                </a>
-              )
-            }
-          />
-          <Info rotulo="Valor estimado" valor={v.valor_estimado != null ? v.valor_estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : null} />
-          <Info rotulo="Observações de campo" valor={v.observacoes && <p className="pre">{v.observacoes}</p>} largo />
-          <Info rotulo="Recomendações" valor={v.recomendacoes && <p className="pre">{v.recomendacoes}</p>} largo />
-          <Info rotulo="Produtos de interesse" valor={v.produtos_interesse} largo />
-        </div>
-      </div>
-      {d.fotos.length > 0 && (
-        <>
-          <h2>Fotos ({d.fotos.length})</h2>
-          <div className="galeria">
-            {d.fotos.map((f) => (
-              <FotoVisita key={f.id} blob={f.blob} caminho={f.caminho} />
+        <div className="resumo">
+          {linhas
+            .filter(([, x]) => x)
+            .map(([k, x]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <b className={k.startsWith('Observ') || k.startsWith('Recom') ? 'largo' : ''}>{x}</b>
+              </div>
             ))}
-          </div>
-        </>
-      )}
-      <a className="botao grande whats" href={linkWhats} target="_blank" rel="noreferrer">
-        <Icone nome="whats" tam={20} /> Enviar resumo por WhatsApp
-      </a>
-      <p className="dica">O relatório em PDF com sua marca chega na próxima etapa, junto com as recomendações de calagem e adubação.</p>
-    </div>
+        </div>
+        {d.fotos.length > 0 && (
+          <>
+            <div className="secao" style={{ marginTop: 8 }}>
+              <h2>Fotos</h2>
+            </div>
+            <div className="galeria">
+              {d.fotos.map((f) => (
+                <FotoVisita key={f.id} blob={f.blob} caminho={f.caminho} />
+              ))}
+            </div>
+          </>
+        )}
+        <a className="botao whats largo" href={linkWhats} target="_blank" rel="noreferrer">
+          <Icone nome="whats" tam={20} /> Enviar resumo por WhatsApp
+        </a>
+        <Link to={`/visitas/${v.id}/editar`} className="botao claro largo">
+          <Icone nome="editar" tam={18} /> Editar visita
+        </Link>
+        <p className="dica">O relatório em PDF com a sua marca chega junto com as recomendações de calagem e adubação.</p>
+      </div>
+    </>
   )
 }

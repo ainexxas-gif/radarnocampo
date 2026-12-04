@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, excluir, salvar, type Talhao } from '../db'
-import { BotaoConfirmar, Cabecalho, Campo, Grupo, Texto } from '../components/ui'
+import { BotaoConfirmar, Campo, Complemento, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { num, pegarGps, txt } from '../util'
 
@@ -73,9 +73,11 @@ export default function TalhaoForm() {
   }
 
   return (
-    <form className="pagina" onSubmit={enviar}>
-      <Cabecalho titulo={id ? 'Editar talhão' : 'Novo talhão'} voltar={`/propriedades/${propId}`} />
-      <Grupo titulo="Talhão">
+    <form className="tela" onSubmit={enviar}>
+      <TopoBranco titulo={id ? 'Editar talhão' : 'Novo talhão'} voltar={`/propriedades/${propId}`} />
+      <div className="miolo form pilha">
+      <div className="bloco">
+        <span className="bloco-titulo"><b>Talhão</b></span>
         <Campo rotulo="Nome ou número do talhão" valor={f.nome} onChange={set('nome')} obrigatorio placeholder="Ex.: T1, Pivô 2" />
         <div className="linha">
           <Campo rotulo="Área (ha)" valor={f.area_ha} onChange={set('area_ha')} modo="decimal" />
@@ -90,8 +92,9 @@ export default function TalhaoForm() {
             ))}
           </datalist>
         </label>
-      </Grupo>
-      <Grupo titulo="Localização">
+      </div>
+      <div className="bloco">
+        <span className="bloco-titulo"><b>Localização</b></span>
         <button type="button" className="botao claro" onClick={gps}>
           <Icone nome="mira" tam={18} /> Marcar o centro do talhão
         </button>
@@ -101,16 +104,17 @@ export default function TalhaoForm() {
           <Campo rotulo="Longitude" valor={f.lng} onChange={set('lng')} modo="decimal" />
         </div>
         <p className="dica">Desenho do contorno no mapa e importação de KML chegam numa próxima versão.</p>
-      </Grupo>
-      <Grupo>
-        <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
-      </Grupo>
-      <div className="acoes-rodape">
-        <button className="botao grande" type="submit" disabled={!propId}>
-          Salvar talhão
-        </button>
       </div>
-      {id && <BotaoConfirmar rotulo="Excluir talhão" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
+      <Complemento titulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
+        {id && <BotaoConfirmar rotulo="Excluir talhão" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
+      </div>
+      <div className="rodape-fixo">
+        <div className="miolo">
+          <button className="botao largo" type="submit" disabled={!propId}>
+            Salvar talhão
+          </button>
+        </div>
+      </div>
     </form>
   )
 }

@@ -1,59 +1,197 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
-import { Avatar, Cabecalho, ChipTipo, Item, Pendente, Vazio } from '../components/ui'
+import { hojeLocal } from '../util'
+import { CartaoVisita } from '../components/ui'
 import { Icone } from '../components/Icone'
-import { fmtData, TIPOS_VISITA } from '../util'
+
+const SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const iso = (a: number, m: number, d: number) => `${a}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export default function Visitas() {
-  const [tipo, setTipo] = useState('')
+  const hoje = hojeLocal()
+  const [sel, setSel] = useState(hoje)
+  const [aberto, setAberto] = useState(false)
+  const [buscando, setBuscando] = useState(false)
+  const [busca, setBusca] = useState('')
+  const faixa = useRef<HTMLDivElement>(null)
+  const ano = Number(sel.slice(0, 4))
+  const mes = Number(sel.slice(5, 7)) - 1
+
   const d = useLiveQuery(async () => {
-    const visitas = ativos(await db.visitas.orderBy('data_hora').reverse().toArray())
+    const visitas = ativos(await db.visitas.toArray())
     const nomes = new Map((await db.clientes.toArray()).map((c) => [c.id, c.nome]))
-    const nomesProp = new Map((await db.propriedades.toArray()).map((p) => [p.id, p.nome]))
-    return { visitas, nomes, nomesProp }
+    const props = new Map((await db.propriedades.toArray()).map((p) => [p.id, p]))
+    return { visitas, nomes, props }
   })
+
+  const dias = useMemo(() => {
+    const m = new Map<string, number>()
+    d?.visitas.forEach((v) => {
+      const k = hojeLocal(new Date(v.data_hora))
+      m.set(k, (m.get(k) ?? 0) + 1)
+      if (v.proxima_visita) m.set(v.proxima_visita, (m.get(v.proxima_visita) ?? 0) + 1)
+    })
+    return m
+  }, [d])
+
+  useEffect(() => {
+    faixa.current?.querySelector('.sel')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [sel, aberto])
+
   if (!d) return null
-  const lista = d.visitas.filter((v) => !tipo || v.tipo === tipo)
-  const conta = (t: string) => d.visitas.filter((v) => v.tipo === t).length
+  const ultimo = new Date(ano, mes + 1, 0).getDate()
+  const nomeMes = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())
+  const mudaMes = (delta: number) => {
+    const n = new Date(ano, mes + delta, 1)
+    const dia = Math.min(Number(sel.slice(8)), new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate())
+    setSel(iso(n.getFullYear(), n.getMonth(), dia))
+  }
+
+  // Grade do mês (com dias do mês anterior/seguinte em cinza)
+  const inicioSem = new Date(ano, mes, 1).getDay()
+  const grade: { k: string; n: number; fora: boolean }[] = []
+  for (let i = inicioSem; i > 0; i--) {
+    const x = new Date(ano, mes, 1 - i)
+    grade.push({ k: hojeLocal(x), n: x.getDate(), fora: true })
+  }
+  for (let n = 1; n <= ultimo; n++) grade.push({ k: iso(ano, mes, n), n, fora: false })
+  while (grade.length % 7) {
+    const x = new Date(ano, mes + 1, grade.length - inicioSem - ultimo + 1)
+    grade.push({ k: hojeLocal(x), n: x.getDate(), fora: true })
+  }
+
+  const local = (pid: string | null) => {
+    const p = pid ? d.props.get(pid) : undefined
+    return p ? [p.nome, p.municipio, p.uf].filter(Boolean).join(' · ') : null
+  }
+  const feitas = d.visitas.filter((v) => hojeLocal(new Date(v.data_hora)) === sel).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
+  const agendadas = d.visitas.filter(
+    (v) => v.proxima_visita === sel && !d.visitas.some((o) => o.cliente_id === v.cliente_id && o.data_hora > v.data_hora && hojeLocal(new Date(o.data_hora)) >= sel),
+  )
+  const resultado = buscando && busca.trim() ? d.visitas.filter((v) => sem(d.nomes.get(v.cliente_id) ?? '').includes(sem(busca))).sort((a, b) => b.data_hora.localeCompare(a.data_hora)) : null
+
   return (
-    <div className="pagina">
-      <Cabecalho titulo="Visitas" />
-      <div className="tipos" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-        <button className={tipo === '' ? 'ativo' : ''} onClick={() => setTipo('')}>
-          Todas · {d.visitas.length}
-        </button>
-        {Object.entries(TIPOS_VISITA).map(([valor, rotulo]) => (
-          <button key={valor} className={tipo === valor ? 'ativo' : ''} onClick={() => setTipo(tipo === valor ? '' : valor)}>
-            {rotulo.replace('Relacionamento', 'Relac.')} · {conta(valor)}
-          </button>
-        ))}
-      </div>
-      {lista.length === 0 && <Vazio>{d.visitas.length ? 'Nenhuma visita desse tipo.' : 'Nenhuma visita registrada. Use o botão + abaixo para registrar a primeira.'}</Vazio>}
-      <ul className="lista">
-        {lista.map((v) => (
-          <Item
-            key={v.id}
-            to={`/visitas/${v.id}`}
-            inicio={<Avatar nome={d.nomes.get(v.cliente_id) ?? '?'} />}
-            titulo={d.nomes.get(v.cliente_id) ?? 'Cliente'}
-            sub={
+    <>
+      <header className="ceu">
+        <div className="miolo">
+          <div className="mes-linha">
+            <div>
+              <small className="mini num">{ano}</small>
+              <button className={'mes-btn' + (aberto ? ' aberto' : '')} onClick={() => setAberto(!aberto)} aria-expanded={aberto}>
+                <h1 className="gigante">{nomeMes}</h1>
+                <Icone nome="baixo" tam={22} />
+              </button>
+            </div>
+            {aberto && (
               <>
-                <ChipTipo tipo={v.tipo} />
-                <Icone nome="relogio" tam={13} />
-                {fmtData(v.data_hora)}
-                {v.propriedade_id && d.nomesProp.get(v.propriedade_id) && (
-                  <>
-                    <Icone nome="pin" tam={13} />
-                    {d.nomesProp.get(v.propriedade_id)}
-                  </>
-                )}
-                <Pendente sync={v._sync} />
+                <button className="btn-redondo" onClick={() => mudaMes(-1)} aria-label="Mês anterior">
+                  <Icone nome="voltar" tam={18} />
+                </button>
+                <button className="btn-redondo" onClick={() => mudaMes(1)} aria-label="Próximo mês">
+                  <Icone nome="seta" tam={18} />
+                </button>
               </>
-            }
-          />
-        ))}
-      </ul>
-    </div>
+            )}
+            <button className="btn-redondo" onClick={() => setBuscando(!buscando)} aria-label="Buscar visita">
+              <Icone nome={buscando ? 'fechar' : 'busca'} tam={20} />
+            </button>
+          </div>
+
+          {buscando && (
+            <label className="busca">
+              <Icone nome="busca" tam={18} />
+              <input autoFocus placeholder="Buscar visitas por cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            </label>
+          )}
+
+          {!buscando &&
+            (aberto ? (
+              <div className="cal">
+                {SEM.map((s) => (
+                  <span key={s}>{s}</span>
+                ))}
+                {grade.map((g) => (
+                  <button key={g.k} className={(g.fora ? 'fora ' : '') + (dias.has(g.k) ? 'tem ' : '') + (g.k === sel ? 'sel' : '')} onClick={() => setSel(g.k)}>
+                    <span>{g.n}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="dias" ref={faixa}>
+                {Array.from({ length: ultimo }, (_, i) => {
+                  const k = iso(ano, mes, i + 1)
+                  return (
+                    <button key={k} className={'dia' + (k === sel ? ' sel' : '')} onClick={() => setSel(k)}>
+                      {dias.has(k) && <i className="marca-dia" />}
+                      <b className="num">{String(i + 1).padStart(2, '0')}</b>
+                      <small>{SEM[new Date(ano, mes, i + 1).getDay()]}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+        </div>
+      </header>
+
+      <div className="miolo" style={{ paddingTop: 18 }}>
+        {resultado ? (
+          <>
+            <p className="dica" style={{ textAlign: 'left', marginBottom: 10 }}>
+              {resultado.length} {resultado.length === 1 ? 'visita encontrada' : 'visitas encontradas'}
+            </p>
+            <ul className="lista">
+              {resultado.map((v) => (
+                <li key={v.id}>
+                  <CartaoVisita v={v} nome={d.nomes.get(v.cliente_id) ?? 'Cliente'} local={local(v.propriedade_id)} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : feitas.length + agendadas.length === 0 ? (
+          <div className="vazio-agenda">
+            <span className="bola">
+              <Icone nome="calendario" tam={32} />
+            </span>
+            <b>Nenhuma visita para o dia selecionado</b>
+            <Link to="/visitas/nova" className="botao medio">
+              <Icone nome="calmais" tam={18} /> Criar nova visita
+            </Link>
+          </div>
+        ) : (
+          <>
+            <Link to="/visitas/nova" className="botao largo medio">
+              <Icone nome="calmais" tam={18} /> Criar nova visita
+            </Link>
+            <p className="dica" style={{ margin: '8px 0 14px' }}>
+              {sel === hoje ? 'Hoje' : new Date(sel + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · {feitas.length} realizada
+              {feitas.length === 1 ? '' : 's'}
+              {agendadas.length ? ` · ${agendadas.length} agendada${agendadas.length === 1 ? '' : 's'}` : ''}
+            </p>
+            <ul className="lista">
+              {agendadas.map((v) => (
+                <li key={'a' + v.id}>
+                  <CartaoVisita
+                    v={v}
+                    agendada
+                    nome={d.nomes.get(v.cliente_id) ?? 'Cliente'}
+                    local={local(v.propriedade_id)}
+                    status={<span className="chip ambar">Agendada</span>}
+                    to={`/visitas/nova?cliente=${v.cliente_id}${v.propriedade_id ? '&propriedade=' + v.propriedade_id : ''}`}
+                  />
+                </li>
+              ))}
+              {feitas.map((v) => (
+                <li key={v.id}>
+                  <CartaoVisita v={v} nome={d.nomes.get(v.cliente_id) ?? 'Cliente'} local={local(v.propriedade_id)} status={<span className="chip verde">Concluída</span>} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </>
   )
 }

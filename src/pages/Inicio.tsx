@@ -1,33 +1,90 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
-import { fmtDia, hojeLocal } from '../util'
-import { Avatar, ChipTipo, Item, Pendente } from '../components/ui'
+import { ativos, db, getMeta } from '../db'
+import { hojeLocal } from '../util'
+import { CartaoVisita, PontoSync, useEstadoSync } from '../components/ui'
 import { Icone } from '../components/Icone'
-
-function saudacao() {
-  const h = new Date().getHours()
-  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
-}
+import { descreverTempo, useClima } from '../clima'
+import { texturaCultura } from '../texturas'
 
 function quando(dia: string, hoje: string) {
   if (dia === hoje) return 'Hoje'
-  const amanha = new Date(hoje + 'T12:00:00')
-  amanha.setDate(amanha.getDate() + 1)
-  if (dia === hojeLocal(amanha)) return 'Amanhã'
+  const a = new Date(hoje + 'T12:00:00')
+  a.setDate(a.getDate() + 1)
+  if (dia === hojeLocal(a)) return 'Amanhã'
   return new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })
+}
+
+function Clima() {
+  const { clima, erro } = useClima()
+  const t = clima ? descreverTempo(clima.codigo) : null
+  return (
+    <div className="clima">
+      <div className="cx clima-grande">
+        <small>{clima?.cidade ?? (erro ? 'Clima indisponível' : 'Buscando sua região…')}</small>
+        <div className="temp num">
+          <Icone nome={t?.icone ?? 'nuvem2'} tam={30} />
+          {clima ? `${clima.temp}º` : '--'}
+        </div>
+        <span>{t?.texto ?? (erro ? 'Libere a localização' : ' ')}</span>
+      </div>
+      <div className="clima-col">
+        <div className="cx cx-linha">
+          <Icone nome="termometro" tam={18} className="ico-quente" />
+          <div>
+            <small>Temp. máxima</small>
+            <b className="num">{clima ? `${clima.max}º` : '--'}</b>
+          </div>
+        </div>
+        <div className="cx cx-linha">
+          <Icone nome="termometro" tam={18} className="ico-frio" />
+          <div>
+            <small>Temp. mínima</small>
+            <b className="num">{clima ? `${clima.min}º` : '--'}</b>
+          </div>
+        </div>
+      </div>
+      <div className="clima-rodape">
+        <div className="cx cx-linha">
+          <Icone nome="gota" tam={18} className="ico-azul" />
+          <div>
+            <small>Umidade</small>
+            <b className="num">{clima ? `${clima.umidade}%` : '--'}</b>
+          </div>
+        </div>
+        <div className="cx cx-linha">
+          <Icone nome="vento" tam={18} className="ico-azul" />
+          <div>
+            <small>Vel. do vento</small>
+            <b className="num">{clima ? `${clima.vento.toLocaleString('pt-BR')} km/h` : '--'}</b>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function Inicio() {
   const hoje = hojeLocal()
+  const [nome, setNome] = useState('')
+  useEffect(() => {
+    getMeta<string>('nome_usuario').then((n) => setNome(n?.split(' ')[0] ?? ''))
+  }, [])
+  const { pendentes } = useEstadoSync()
   const d = useLiveQuery(async () => {
     const clientes = ativos(await db.clientes.toArray())
     const props = ativos(await db.propriedades.toArray())
     const talhoes = ativos(await db.talhoes.toArray())
     const visitas = ativos(await db.visitas.orderBy('data_hora').reverse().toArray())
     const nomes = new Map(clientes.map((c) => [c.id, c.nome]))
-    const nomesProp = new Map(props.map((p) => [p.id, p.nome]))
-    // Próxima visita combinada: só a mais recente de cada cliente conta
+    const propPorId = new Map(props.map((p) => [p.id, p]))
+    const mes = hoje.slice(0, 7)
+    const visitadosMes = new Set(visitas.filter((v) => hojeLocal(new Date(v.data_hora)).slice(0, 7) === mes).map((v) => v.cliente_id))
+    const ultima = new Map<string, string>()
+    visitas.forEach((v) => !ultima.has(v.cliente_id) && ultima.set(v.cliente_id, v.data_hora))
+    const limite = Date.now() - 30 * 864e5
+    const esquecidos = clientes.filter((c) => !ultima.has(c.id) || new Date(ultima.get(c.id)!).getTime() < limite).length
     const vistos = new Set<string>()
     const proximas = visitas
       .filter((v) => {
@@ -36,114 +93,159 @@ export default function Inicio() {
         return v.proxima_visita && v.proxima_visita >= hoje
       })
       .sort((a, b) => a.proxima_visita!.localeCompare(b.proxima_visita!))
-    return { nClientes: clientes.length, nTalhoes: talhoes.length, area: talhoes.reduce((s, t) => s + (t.area_ha ?? 0), 0), visitas, nomes, nomesProp, proximas }
+    return { clientes, talhoes, visitas, nomes, propPorId, visitadosMes: visitadosMes.size, esquecidos, proximas }
   }, [hoje])
   if (!d) return null
-  const mes = hoje.slice(0, 7)
-  const visitasMes = d.visitas.filter((v) => hojeLocal(new Date(v.data_hora)).slice(0, 7) === mes).length
-  const paraHoje = d.proximas.filter((v) => v.proxima_visita === hoje).length
-  const agora = new Date()
+  const pct = d.clientes.length ? Math.round((d.visitadosMes / d.clientes.length) * 100) : 0
+  const h = new Date().getHours()
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-in">
-          <small>{agora.toLocaleDateString('pt-BR', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small>
-          <h1>{agora.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</h1>
-          <p>
-            {saudacao()}!{' '}
-            {paraHoje
-              ? `Você tem ${paraHoje} ${paraHoje === 1 ? 'visita combinada' : 'visitas combinadas'} para hoje.`
-              : d.proximas.length
-                ? `Próxima visita: ${quando(d.proximas[0].proxima_visita!, hoje).toLowerCase()}.`
-                : 'Nenhuma visita combinada por enquanto.'}
-          </p>
+      <header className="ceu redondo">
+        <div className="miolo ceu-linha ola">
+          <div>
+            <h1>
+              {h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}
+              {nome ? `, ${nome}` : ''}
+            </h1>
+            <PontoSync />
+          </div>
+          <Link to="/config" className="btn-redondo claro" aria-label="Minha conta">
+            <Icone nome="conta" tam={22} />
+          </Link>
         </div>
-      </section>
-      <div className="numeros">
-        <div className="destaque">
-          <b>{visitasMes}</b>visitas no mês
-        </div>
-        <div>
-          <b>{d.nClientes}</b>clientes
-        </div>
-        <div>
-          <b>{d.area ? Math.round(d.area).toLocaleString('pt-BR') : d.nTalhoes}</b>
-          {d.area ? 'ha em talhões' : 'talhões'}
-        </div>
-      </div>
+      </header>
 
-      <div className="pagina">
-        {d.proximas.length > 0 && (
+      <div className="miolo">
+        <Clima />
+
+        <Link to="/clientes" className="banner">
+          <div>
+            <b>Sua carteira no mês</b>
+            <small>
+              {d.clientes.length
+                ? `${d.visitadosMes} de ${d.clientes.length} clientes visitados em ${new Date().toLocaleDateString('pt-BR', { month: 'long' })}`
+                : 'Cadastre seus clientes para acompanhar a cobertura'}
+            </small>
+          </div>
+          <span className="anel" style={{ ['--p' as string]: pct }} data-v={`${pct}%`} />
+        </Link>
+
+        <div className="pilha" style={{ marginTop: 12 }}>
+          <Link to="/config" className="linha-acao">
+            <Icone nome="pastasync" tam={20} />
+            <span>Sincronização pendente</span>
+            {pendentes > 0 && <b className="contador ambar num">{pendentes}</b>}
+            <Icone nome="seta" tam={18} />
+          </Link>
+          <Link to="/clientes?filtro=esquecidos" className="linha-acao">
+            <Icone nome="alerta" tam={20} />
+            <span>Clientes sem visita há 30 dias</span>
+            {d.esquecidos > 0 && <b className="contador num">{d.esquecidos}</b>}
+            <Icone nome="seta" tam={18} />
+          </Link>
+        </div>
+
+        <div className="secao">
+          <div>
+            <h2>Próximas visitas</h2>
+            <small>Combinadas nas últimas visitas</small>
+          </div>
+          <Link to="/visitas/nova" className="icone-quadrado" aria-label="Nova visita">
+            <Icone nome="calmais" tam={20} />
+          </Link>
+        </div>
+        {d.proximas.length === 0 ? (
+          <div className="vazio">Nenhuma visita combinada. Ao registrar uma visita, marque a data da próxima.</div>
+        ) : (
+          <div className="trilho">
+            {d.proximas.slice(0, 12).map((v) => {
+              const p = v.propriedade_id ? d.propPorId.get(v.propriedade_id) : undefined
+              return (
+                <CartaoVisita
+                  key={v.id}
+                  v={v}
+                  agendada
+                  nome={d.nomes.get(v.cliente_id) ?? 'Cliente'}
+                  local={p ? [p.nome, p.municipio].filter(Boolean).join(' · ') : null}
+                  status={<span className={'chip ' + (v.proxima_visita === hoje ? 'verde' : 'neutro')}>{quando(v.proxima_visita!, hoje)}</span>}
+                  to={`/visitas/nova?cliente=${v.cliente_id}${v.propriedade_id ? '&propriedade=' + v.propriedade_id : ''}`}
+                />
+              )
+            })}
+          </div>
+        )}
+
+        {d.talhoes.length > 0 && (
           <>
             <div className="secao">
-              <h2>Próximas visitas</h2>
+              <div>
+                <h2>Talhões da safra</h2>
+                <small>
+                  {d.talhoes.length} talhões · {Math.round(d.talhoes.reduce((s, t) => s + (t.area_ha ?? 0), 0)).toLocaleString('pt-BR')} ha
+                </small>
+              </div>
             </div>
-            <div className="carrossel">
-              {d.proximas.slice(0, 10).map((v) => (
-                <Link key={v.id} to={`/visitas/nova?cliente=${v.cliente_id}${v.propriedade_id ? '&propriedade=' + v.propriedade_id : ''}`} className={'cartao-prox' + (v.proxima_visita === hoje ? ' hoje' : '')}>
-                  <b>{d.nomesProp.get(v.propriedade_id ?? '') ?? d.nomes.get(v.cliente_id) ?? 'Cliente'}</b>
-                  <span>
-                    <ChipTipo tipo={v.tipo} />
-                  </span>
-                  <small>
-                    <Icone nome="calendario" tam={14} /> {quando(v.proxima_visita!, hoje)}
-                  </small>
-                  {v.propriedade_id && (
-                    <small>
-                      <Icone nome="clientes" tam={14} /> {d.nomes.get(v.cliente_id)}
-                    </small>
-                  )}
-                </Link>
-              ))}
+            <div className="trilho">
+              {d.talhoes.slice(0, 12).map((t) => {
+                const p = d.propPorId.get(t.propriedade_id)
+                return (
+                  <Link key={t.id} to={`/propriedades/${t.propriedade_id}`} className="talhao" style={{ ['--tex' as string]: texturaCultura(t.cultura) }}>
+                    <div className="vidro">
+                      <b>{p?.nome ?? t.nome}</b>
+                      <div className="cv-chips">
+                        {t.cultura && <span className="chip azul-claro">{t.cultura}</span>}
+                        <span className="cv-linha num">
+                          <Icone nome="regua" tam={13} /> {t.area_ha ? `${t.area_ha.toLocaleString('pt-BR')} ha` : 'Área a medir'}
+                        </span>
+                      </div>
+                      <span className="cv-linha">
+                        <Icone nome="talhao" tam={13} /> <span>{t.nome}{t.safra ? ` · safra ${t.safra}` : ''}</span>
+                      </span>
+                      {p && (
+                        <span className="cv-linha">
+                          <Icone nome="conta" tam={13} /> <span>{d.nomes.get(p.cliente_id)}</span>
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           </>
         )}
 
         <div className="secao">
-          <h2>Últimas visitas</h2>
+          <div>
+            <h2>Últimas visitas</h2>
+          </div>
           {d.visitas.length > 0 && (
-            <Link to="/visitas" className="botao pequeno claro">
-              Ver todas
+            <Link to="/visitas" className="botao peq claro">
+              Agenda
             </Link>
           )}
         </div>
         {d.visitas.length === 0 ? (
           <div className="vazio">
-            <p style={{ margin: '0 0 12px' }}>Nenhuma visita registrada ainda. Comece cadastrando seu primeiro cliente.</p>
-            <Link to="/clientes/novo" className="botao">
-              <Icone nome="mais" tam={18} /> Cadastrar cliente
+            Nenhuma visita registrada ainda.
+            <Link to="/clientes/novo" className="botao medio">
+              <Icone nome="mais" tam={18} /> Cadastrar primeiro cliente
             </Link>
           </div>
         ) : (
           <ul className="lista">
-            {d.visitas.slice(0, 6).map((v) => (
-              <Item
-                key={v.id}
-                to={`/visitas/${v.id}`}
-                inicio={<Avatar nome={d.nomes.get(v.cliente_id) ?? '?'} />}
-                titulo={d.nomes.get(v.cliente_id) ?? 'Cliente'}
-                sub={
-                  <>
-                    <ChipTipo tipo={v.tipo} />
-                    <Icone nome="relogio" tam={13} />
-                    {new Date(v.data_hora).toLocaleDateString('pt-BR') === new Date().toLocaleDateString('pt-BR')
-                      ? 'hoje, ' + new Date(v.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                      : fmtDia(hojeLocal(new Date(v.data_hora)))}
-                    {v.propriedade_id && d.nomesProp.get(v.propriedade_id) && (
-                      <>
-                        <Icone nome="pin" tam={13} />
-                        {d.nomesProp.get(v.propriedade_id)}
-                      </>
-                    )}
-                    <Pendente sync={v._sync} />
-                  </>
-                }
-              />
-            ))}
+            {d.visitas.slice(0, 5).map((v) => {
+              const p = v.propriedade_id ? d.propPorId.get(v.propriedade_id) : undefined
+              return (
+                <li key={v.id}>
+                  <CartaoVisita v={v} nome={d.nomes.get(v.cliente_id) ?? 'Cliente'} local={p ? [p.nome, p.municipio].filter(Boolean).join(' · ') : null} />
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>
     </>
   )
 }
+

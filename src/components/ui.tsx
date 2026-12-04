@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { TIPOS_VISITA, UFS } from '../util'
-import type { TipoVisita } from '../db'
+import type { TipoVisita, Visita } from '../db'
+import { contarPendentes, ouvirSync, sincronizar, type EstadoSync } from '../sync'
+import { supabase } from '../supabase'
 import { Icone } from './Icone'
 
 export function Campo(props: {
@@ -31,11 +34,19 @@ export function Campo(props: {
   )
 }
 
-export function Texto(props: { rotulo: string; valor: string; onChange: (v: string) => void; placeholder?: string }) {
+/** Caixa de texto no estilo "complemento": título, subtítulo e contador. */
+export function Complemento(props: { titulo: string; sub?: string; valor: string; onChange: (v: string) => void; placeholder?: string; max?: number }) {
+  const max = props.max ?? 1000
   return (
-    <label className="campo">
-      <span>{props.rotulo}</span>
-      <textarea rows={4} value={props.valor} placeholder={props.placeholder} onChange={(e) => props.onChange(e.target.value)} />
+    <label className="bloco">
+      <span className="bloco-titulo">
+        <b>{props.titulo}</b>
+        {props.sub && <small>{props.sub}</small>}
+      </span>
+      <textarea value={props.valor} maxLength={max} placeholder={props.placeholder} onChange={(e) => props.onChange(e.target.value)} />
+      <span className="contagem num">
+        {props.valor.length}/{max}
+      </span>
     </label>
   )
 }
@@ -52,7 +63,7 @@ export function Escolha(props: {
   return (
     <label className={'campo ' + (props.className ?? '')}>
       <span>{props.rotulo}</span>
-      <select value={props.valor} onChange={(e) => props.onChange(e.target.value)} required={props.obrigatorio}>
+      <select className={props.valor ? '' : 'vazio-sel'} value={props.valor} onChange={(e) => props.onChange(e.target.value)} required={props.obrigatorio}>
         {props.vazio !== undefined && <option value="">{props.vazio}</option>}
         {props.opcoes.map((o) => (
           <option key={o.valor} value={o.valor}>
@@ -66,58 +77,44 @@ export function Escolha(props: {
 }
 
 export function EscolhaUF(props: { valor: string; onChange: (v: string) => void }) {
-  return (
-    <Escolha rotulo="UF" className="uf" valor={props.valor} onChange={props.onChange} vazio="—" opcoes={UFS.map((u) => ({ valor: u, rotulo: u }))} />
-  )
+  return <Escolha rotulo="UF" className="uf" valor={props.valor} onChange={props.onChange} vazio="—" opcoes={UFS.map((u) => ({ valor: u, rotulo: u }))} />
 }
 
-export function Cabecalho(props: { titulo: string; voltar?: string; acao?: ReactNode }) {
+/** Cabeçalho branco das telas de formulário: X (ou seta) + título + subtítulo. */
+export function TopoBranco(props: { titulo: string; sub?: string; voltar: string | (() => void); seta?: boolean }) {
+  const ico = <Icone nome={props.seta ? 'voltar' : 'fechar'} tam={22} />
   return (
-    <div className="cabecalho">
-      {props.voltar && (
-        <Link to={props.voltar} className="voltar" aria-label="Voltar">
-          <Icone nome="voltar" tam={24} />
-        </Link>
-      )}
-      <h1>{props.titulo}</h1>
-      {props.acao}
-    </div>
-  )
-}
-
-export function Grupo({ titulo, children }: { titulo?: string; children: ReactNode }) {
-  return (
-    <section className="grupo">
-      {titulo && <h3>{titulo}</h3>}
-      {children}
-    </section>
+    <header className="topo-branco">
+      <div className="miolo ceu-linha">
+        {typeof props.voltar === 'string' ? (
+          <Link to={props.voltar} className="btn-fechar" aria-label="Voltar">
+            {ico}
+          </Link>
+        ) : (
+          <button type="button" className="btn-fechar" aria-label="Voltar" onClick={props.voltar}>
+            {ico}
+          </button>
+        )}
+        <div>
+          <h1>{props.titulo}</h1>
+          {props.sub && <small>{props.sub}</small>}
+        </div>
+      </div>
+    </header>
   )
 }
 
 export function Vazio({ children }: { children: ReactNode }) {
-  return <p className="vazio">{children}</p>
-}
-
-export function Info({ rotulo, valor, largo }: { rotulo: string; valor: ReactNode; largo?: boolean }) {
-  if (valor === null || valor === undefined || valor === '' || valor === false) return null
-  return (
-    <div className={'info' + (largo ? ' largo' : '')}>
-      <span>{rotulo}</span>
-      <div>{valor}</div>
-    </div>
-  )
+  return <div className="vazio">{children}</div>
 }
 
 export function Pendente({ sync }: { sync: 0 | 1 }) {
-  return sync === 1 ? (
-    <span className="chip pendente" title="Ainda não enviado ao servidor">
-      não enviado
-    </span>
-  ) : null
+  return sync === 1 ? <span className="chip ambar">Não enviado</span> : null
 }
 
 export function ChipTipo({ tipo }: { tipo: TipoVisita }) {
-  return <span className={'chip ' + tipo}>{tipo === 'tecnica' ? 'Visita técnica' : TIPOS_VISITA[tipo]}</span>
+  const cls = tipo === 'tecnica' ? 'azul' : tipo === 'negocio' ? 'verde' : 'azul-claro'
+  return <span className={'chip ' + cls}>{tipo === 'tecnica' ? 'Visita técnica' : tipo === 'negocio' ? 'Negócio' : 'Relacionamento'}</span>
 }
 
 export function iniciais(nome: string) {
@@ -125,27 +122,66 @@ export function iniciais(nome: string) {
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?'
 }
 
-export function Avatar({ nome, verde }: { nome: string; verde?: boolean }) {
-  return <span className={'avatar' + (verde ? ' verde' : '')}>{iniciais(nome)}</span>
+export function Avatar({ nome, className }: { nome: string; className?: string }) {
+  return <span className={'avatar ' + (className ?? '')}>{iniciais(nome)}</span>
 }
 
-export function Item(props: { to: string; titulo: ReactNode; sub?: ReactNode; inicio?: ReactNode }) {
+const fmtD = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
+const fmtH = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h')
+
+/** Cartão de visita no padrão da agenda: nome, divisor, chips, data/hora e local. */
+export function CartaoVisita(props: {
+  v: Visita
+  nome: string
+  local?: string | null
+  status?: ReactNode
+  to?: string
+  agendada?: boolean
+}) {
+  const { v } = props
+  const conteudo = (
+    <>
+      <div className="cv-titulo">
+        <span>{props.nome}</span>
+      </div>
+      <div className="cv-corpo">
+        <div className="cv-info">
+          <div className="cv-chips">
+            <ChipTipo tipo={v.tipo} />
+            {props.status}
+            {!props.agendada && <Pendente sync={v._sync} />}
+          </div>
+          <div className="cv-linha num">
+            <Icone nome="calendario" tam={14} />
+            <span>{props.agendada && v.proxima_visita ? new Date(v.proxima_visita + 'T12:00:00').toLocaleDateString('pt-BR') : fmtD(v.data_hora)}</span>
+            {!props.agendada && (
+              <>
+                <i className="sep" />
+                <Icone nome="relogio" tam={14} />
+                <span>{fmtH(v.data_hora)}</span>
+              </>
+            )}
+          </div>
+          {props.local && (
+            <div className="cv-linha">
+              <Icone nome="pin" tam={14} />
+              <span>{props.local}</span>
+            </div>
+          )}
+        </div>
+        <Icone nome="seta" tam={20} />
+      </div>
+    </>
+  )
   return (
-    <li>
-      <Link to={props.to} className="item">
-        {props.inicio}
-        <span className="item-txt">
-          <b>{props.titulo}</b>
-          {props.sub && <small>{props.sub}</small>}
-        </span>
-        <Icone nome="seta" tam={18} />
-      </Link>
-    </li>
+    <Link to={props.to ?? `/visitas/${v.id}`} className="cv">
+      {conteudo}
+    </Link>
   )
 }
 
-/** Ação destrutiva em dois toques: o botão troca o texto e só executa no segundo toque. */
-export function BotaoConfirmar(props: { rotulo: string; confirmar: string; onConfirmar: () => void }) {
+/** Ação destrutiva em dois toques. */
+export function BotaoConfirmar(props: { rotulo: string; confirmar: string; onConfirmar: () => void; className?: string }) {
   const [armado, setArmado] = useState(false)
   useEffect(() => {
     if (!armado) return
@@ -153,9 +189,51 @@ export function BotaoConfirmar(props: { rotulo: string; confirmar: string; onCon
     return () => clearTimeout(t)
   }, [armado])
   return (
-    <button type="button" className={'botao perigo' + (armado ? ' armado' : '')} onClick={() => (armado ? props.onConfirmar() : setArmado(true))}>
-      <Icone nome="lixo" tam={18} />
+    <button type="button" className={'botao perigo largo ' + (armado ? 'armado ' : '') + (props.className ?? '')} onClick={() => (armado ? props.onConfirmar() : setArmado(true))}>
       {armado ? props.confirmar : props.rotulo}
     </button>
   )
 }
+
+function useOnline() {
+  const [on, setOn] = useState(navigator.onLine)
+  useEffect(() => {
+    const a = () => setOn(true)
+    const b = () => setOn(false)
+    window.addEventListener('online', a)
+    window.addEventListener('offline', b)
+    return () => {
+      window.removeEventListener('online', a)
+      window.removeEventListener('offline', b)
+    }
+  }, [])
+  return on
+}
+
+/** Estado de sincronização em texto curto, para o cabeçalho. */
+export function useEstadoSync() {
+  const online = useOnline()
+  const [st, setSt] = useState<EstadoSync>({ rodando: false, ultimoSync: null, erro: null })
+  useEffect(() => ouvirSync(setSt), [])
+  const pendentes = useLiveQuery(() => contarPendentes(), [], 0)
+  const conectado = !!supabase()
+  let texto = 'Tudo sincronizado'
+  let cls = ''
+  if (!online) [texto, cls] = [pendentes ? `Sem sinal · ${pendentes} a enviar` : 'Sem sinal · salvo no aparelho', 'off']
+  else if (st.rodando) [texto, cls] = ['Sincronizando…', 'pend']
+  else if (st.erro) [texto, cls] = ['Erro ao sincronizar', 'erro']
+  else if (!conectado) [texto, cls] = ['Salvo no aparelho', 'off']
+  else if (pendentes) [texto, cls] = [`${pendentes} a enviar`, 'pend']
+  return { texto, cls, pendentes, st }
+}
+
+export function PontoSync() {
+  const { texto, cls, st } = useEstadoSync()
+  return (
+    <button className={'ponto-sync ' + cls} onClick={() => sincronizar()} title={st.erro ?? 'Toque para sincronizar agora'}>
+      <i /> {texto}
+    </button>
+  )
+}
+
+export { TIPOS_VISITA }

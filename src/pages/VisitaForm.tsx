@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type Foto, type TipoVisita, type Visita } from '../db'
-import { BotaoConfirmar, Cabecalho, Campo, Escolha, Grupo, Texto } from '../components/ui'
+import { BotaoConfirmar, Campo, Complemento, Escolha, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { comprimirImagem, distanciaKm, num, pegarGps, TIPOS_VISITA, txt, type Posicao } from '../util'
 
@@ -14,10 +14,13 @@ function agoraLocal() {
 
 type FotoNova = { id: string; blob: Blob; url: string; lat: number | null; lng: number | null; tirada_em: string }
 
+const ESTADIOS = ['VE', 'VC', 'V1', 'V2', 'V3', 'V4', 'V6', 'V8', 'Vn', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'Perfilhamento', 'Florescimento', 'Enchimento de grãos', 'Maturação', 'Colheita']
+
 export default function VisitaForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
   const nav = useNavigate()
+  const [etapa, setEtapa] = useState<'form' | 'resumo'>('form')
   const [f, setF] = useState({
     cliente_id: qs.get('cliente') ?? '',
     propriedade_id: qs.get('propriedade') ?? '',
@@ -39,16 +42,9 @@ export default function VisitaForm() {
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
 
   const clientes = useLiveQuery(async () => ativos(await db.clientes.orderBy('nome').toArray()), [])
-  const props = useLiveQuery(
-    async () => (f.cliente_id ? ativos(await db.propriedades.where('cliente_id').equals(f.cliente_id).toArray()) : []),
-    [f.cliente_id],
-  )
-  const talhoes = useLiveQuery(
-    async () => (f.propriedade_id ? ativos(await db.talhoes.where('propriedade_id').equals(f.propriedade_id).toArray()) : []),
-    [f.propriedade_id],
-  )
+  const props = useLiveQuery(async () => (f.cliente_id ? ativos(await db.propriedades.where('cliente_id').equals(f.cliente_id).toArray()) : []), [f.cliente_id])
+  const talhoes = useLiveQuery(async () => (f.propriedade_id ? ativos(await db.talhoes.where('propriedade_id').equals(f.propriedade_id).toArray()) : []), [f.propriedade_id])
 
-  // Carrega visita existente
   useEffect(() => {
     if (!id) return
     db.visitas.get(id).then((v) => {
@@ -68,23 +64,26 @@ export default function VisitaForm() {
         valor_estimado: v.valor_estimado?.toString() ?? '',
         proxima_visita: v.proxima_visita ?? '',
       })
-      if (v.checkin_lat != null && v.checkin_lng != null)
-        setCheckin({ lat: v.checkin_lat, lng: v.checkin_lng, precisao: v.checkin_precisao_m ?? 0 })
+      if (v.checkin_lat != null && v.checkin_lng != null) setCheckin({ lat: v.checkin_lat, lng: v.checkin_lng, precisao: v.checkin_precisao_m ?? 0 })
     })
   }, [id])
 
-  // Se o cliente tem uma única propriedade, já seleciona
   useEffect(() => {
     if (!id && props && props.length === 1 && !f.propriedade_id) setF((s) => ({ ...s, propriedade_id: props[0].id }))
   }, [props, id, f.propriedade_id])
 
-  // Check-in automático ao abrir uma visita nova
   useEffect(() => {
     if (!id) fazerCheckin()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [etapa])
+
+  const cliente = clientes?.find((c) => c.id === f.cliente_id)
   const propSel = props?.find((p) => p.id === f.propriedade_id)
+  const talhaoSel = talhoes?.find((t) => t.id === f.talhao_id)
   const longe = useMemo(() => {
     if (!checkin || !propSel || propSel.lat == null || propSel.lng == null) return null
     const km = distanciaKm(checkin, { lat: propSel.lat, lng: propSel.lng })
@@ -92,10 +91,9 @@ export default function VisitaForm() {
   }, [checkin, propSel])
 
   async function fazerCheckin() {
-    setGpsMsg('Registrando sua localização…')
+    setGpsMsg('Buscando sua localização…')
     try {
-      const p = await pegarGps()
-      setCheckin(p)
+      setCheckin(await pegarGps())
       setGpsMsg('')
     } catch (e) {
       setGpsMsg((e as Error).message)
@@ -118,12 +116,16 @@ export default function VisitaForm() {
     setFotos((s) => [...s, ...novas])
   }
 
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
+  function continuar() {
     if (longe && !f.observacoes.trim()) {
-      setErro(`Você está a ${longe.toFixed(1)} km da sede. Escreva nas observações o motivo para seguir.`)
+      setErro(`Você está a ${longe.toFixed(1).replace('.', ',')} km da sede. Conte nas observações o motivo para seguir.`)
       return
     }
+    setErro('')
+    setEtapa('resumo')
+  }
+
+  async function gravar() {
     setSalvando(true)
     const visitaId = await salvar<Visita>('visitas', {
       id,
@@ -135,23 +137,15 @@ export default function VisitaForm() {
       checkin_lat: checkin?.lat ?? null,
       checkin_lng: checkin?.lng ?? null,
       checkin_precisao_m: checkin?.precisao ?? null,
-      estadio: txt(f.estadio),
+      estadio: f.tipo === 'tecnica' ? txt(f.estadio) : null,
       observacoes: txt(f.observacoes),
-      recomendacoes: txt(f.recomendacoes),
-      produtos_interesse: txt(f.produtos_interesse),
-      valor_estimado: num(f.valor_estimado),
+      recomendacoes: f.tipo === 'relacionamento' ? null : txt(f.recomendacoes),
+      produtos_interesse: f.tipo === 'negocio' ? txt(f.produtos_interesse) : null,
+      valor_estimado: f.tipo === 'negocio' ? num(f.valor_estimado) : null,
       proxima_visita: txt(f.proxima_visita),
     })
     for (const ft of fotos) {
-      await salvar<Foto>('fotos', {
-        id: ft.id,
-        visita_id: visitaId,
-        caminho: null,
-        lat: ft.lat,
-        lng: ft.lng,
-        tirada_em: ft.tirada_em,
-        blob: ft.blob,
-      })
+      await salvar<Foto>('fotos', { id: ft.id, visita_id: visitaId, caminho: null, lat: ft.lat, lng: ft.lng, tirada_em: ft.tirada_em, blob: ft.blob })
     }
     nav(`/visitas/${visitaId}`, { replace: true })
   }
@@ -162,117 +156,155 @@ export default function VisitaForm() {
     nav('/visitas', { replace: true })
   }
 
-  return (
-    <form className="pagina" onSubmit={enviar}>
-      <Cabecalho titulo={id ? 'Editar visita' : 'Nova visita'} voltar={id ? `/visitas/${id}` : '/'} />
+  const titulo = cliente?.nome ?? (id ? 'Editar visita' : 'Nova visita')
+  const sub = TIPOS_VISITA[f.tipo] === 'Técnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[f.tipo].toLowerCase()}`
+  const fecharPara = id ? `/visitas/${id}` : f.cliente_id && qs.get('cliente') ? `/clientes/${f.cliente_id}` : '/visitas'
 
-      <div className={'checkin ' + (checkin ? 'ok' : '')}>
-        <Icone nome={checkin ? 'check' : 'pin'} tam={22} />
-        <div>
-          {checkin ? (
-            <>
-              <b>Check-in registrado</b>
-              <small>
-                {checkin.lat.toFixed(5)}, {checkin.lng.toFixed(5)} · precisão de {checkin.precisao} m
-              </small>
-            </>
-          ) : (
-            <>
-              <b>Check-in por GPS</b>
-              <small>{gpsMsg || 'Comprova sua presença na propriedade, mesmo sem sinal.'}</small>
-            </>
+  if (etapa === 'resumo') {
+    const linhas: [string, string | null | undefined][] = [
+      ['Cliente', cliente?.nome],
+      ['Propriedade', propSel?.nome],
+      ['Talhão', talhaoSel ? `${talhaoSel.nome}${talhaoSel.cultura ? ' · ' + talhaoSel.cultura : ''}` : propSel ? 'Propriedade inteira' : null],
+      ['Data e hora', new Date(f.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })],
+      ['Check-in', checkin ? `Registrado · precisão de ${checkin.precisao} m` : 'Sem check-in de GPS'],
+      ['Estádio da cultura', f.tipo === 'tecnica' ? f.estadio : null],
+      ['Observações de campo', f.observacoes],
+      ['Recomendações', f.tipo !== 'relacionamento' ? f.recomendacoes : null],
+      ['Produtos de interesse', f.tipo === 'negocio' ? f.produtos_interesse : null],
+      ['Valor estimado', f.tipo === 'negocio' && num(f.valor_estimado) != null ? num(f.valor_estimado)!.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : null],
+      ['Próxima visita', f.proxima_visita ? new Date(f.proxima_visita + 'T12:00:00').toLocaleDateString('pt-BR') : null],
+      ['Fotos', fotos.length ? `${fotos.length} nova${fotos.length > 1 ? 's' : ''}` : null],
+    ]
+    return (
+      <div className="tela">
+        <TopoBranco titulo={titulo} sub={sub} voltar={() => setEtapa('form')} seta />
+        <div className="miolo form pilha">
+          <p className="dica" style={{ textAlign: 'left' }}>
+            Confira antes de salvar. Para mudar algo, toque na seta acima.
+          </p>
+          <div className="resumo">
+            {linhas
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <b className={k.startsWith('Observ') || k.startsWith('Recom') ? 'largo' : ''}>{v}</b>
+                </div>
+              ))}
+          </div>
+          {fotos.length > 0 && (
+            <div className="galeria">
+              {fotos.map((ft) => (
+                <img key={ft.id} src={ft.url} alt="" />
+              ))}
+            </div>
           )}
         </div>
-        <button type="button" className="botao pequeno contorno" onClick={fazerCheckin}>
-          {checkin ? 'Refazer' : 'Fazer'}
-        </button>
+        <div className="rodape-fixo">
+          <div className="miolo">
+            <button type="button" className="botao perigo largo" onClick={() => nav(fecharPara)}>
+              Descartar relatório
+            </button>
+            <button type="button" className="botao largo" onClick={gravar} disabled={salvando}>
+              {salvando ? 'Salvando…' : 'Salvar relatório'}
+            </button>
+          </div>
+        </div>
       </div>
-      {longe && <p className="alerta">Você está a {longe.toFixed(1).replace('.', ',')} km da sede da propriedade. Justifique nas observações.</p>}
+    )
+  }
 
-      <Grupo titulo="Onde">
-        <Escolha
-          rotulo="Cliente"
-          obrigatorio
-          valor={f.cliente_id}
-          onChange={(v) => setF((s) => ({ ...s, cliente_id: v, propriedade_id: '', talhao_id: '' }))}
-          vazio="Selecione o cliente"
-          opcoes={(clientes ?? []).map((c) => ({ valor: c.id, rotulo: c.nome }))}
-        />
-        {clientes && clientes.length === 0 && <p className="dica">Cadastre um cliente primeiro na aba Clientes.</p>}
-        {f.cliente_id && (props?.length ?? 0) > 0 && (
-          <Escolha
-            rotulo="Propriedade"
-            valor={f.propriedade_id}
-            onChange={(v) => setF((s) => ({ ...s, propriedade_id: v, talhao_id: '' }))}
-            vazio="Selecione a propriedade"
-            opcoes={(props ?? []).map((p) => ({ valor: p.id, rotulo: p.nome }))}
-          />
-        )}
-        {f.propriedade_id && (talhoes?.length ?? 0) > 0 && (
-          <Escolha
-            rotulo="Talhão"
-            valor={f.talhao_id}
-            onChange={set('talhao_id')}
-            vazio="Propriedade inteira"
-            opcoes={(talhoes ?? []).map((t) => ({ valor: t.id, rotulo: `${t.nome}${t.cultura ? ' · ' + t.cultura : ''}` }))}
-          />
-        )}
-      </Grupo>
+  return (
+    <div className="tela">
+      <TopoBranco titulo={titulo} sub={cliente ? sub : 'Escolha o cliente para começar'} voltar={fecharPara} />
+      <div className="miolo form pilha">
+        <div className={'gps' + (checkin ? ' ok' : '')}>
+          <span className="bola">
+            <Icone nome={checkin ? 'check' : 'pin'} tam={20} />
+          </span>
+          <div>
+            <b>{checkin ? 'Check-in registrado' : 'Check-in por GPS'}</b>
+            <small>{checkin ? `Precisão de ${checkin.precisao} m · salvo mesmo sem sinal` : gpsMsg || 'Comprova sua presença na propriedade.'}</small>
+          </div>
+          <button type="button" className="botao peq branco" onClick={fazerCheckin}>
+            {checkin ? 'Refazer' : 'Fazer'}
+          </button>
+        </div>
+        {longe && <p className="alerta">Você está a {longe.toFixed(1).replace('.', ',')} km da sede da propriedade. Justifique nas observações.</p>}
 
-      <Grupo titulo="Tipo de visita">
-        <div className="tipos">
+        <div className="segmento">
           {(Object.keys(TIPOS_VISITA) as TipoVisita[]).map((t) => (
             <button type="button" key={t} className={f.tipo === t ? 'ativo' : ''} onClick={() => setF((s) => ({ ...s, tipo: t }))}>
               {TIPOS_VISITA[t]}
             </button>
           ))}
         </div>
-        <Campo rotulo="Data e hora" valor={f.data_hora} onChange={set('data_hora')} tipo="datetime-local" />
-      </Grupo>
 
-      <Grupo titulo="O que você viu">
-        {f.tipo === 'tecnica' && <Campo rotulo="Estádio da cultura" valor={f.estadio} onChange={set('estadio')} placeholder="Ex.: V4, R1, perfilhamento" />}
-        <Texto rotulo="Observações de campo" valor={f.observacoes} onChange={set('observacoes')} placeholder="Pragas, doenças, daninhas, stand, sintomas de deficiência…" />
-        {f.tipo !== 'relacionamento' && <Texto rotulo="Recomendações e orientações" valor={f.recomendacoes} onChange={set('recomendacoes')} placeholder="O que foi orientado ao produtor" />}
+        <Escolha
+          rotulo="Qual cliente?"
+          valor={f.cliente_id}
+          onChange={(v) => setF((s) => ({ ...s, cliente_id: v, propriedade_id: '', talhao_id: '' }))}
+          vazio="Selecionar"
+          opcoes={(clientes ?? []).map((c) => ({ valor: c.id, rotulo: c.nome }))}
+        />
+        {clientes && clientes.length === 0 && <p className="alerta">Cadastre um cliente primeiro na aba Clientes.</p>}
+        {f.cliente_id && (props?.length ?? 0) > 0 && (
+          <Escolha rotulo="Qual propriedade?" valor={f.propriedade_id} onChange={(v) => setF((s) => ({ ...s, propriedade_id: v, talhao_id: '' }))} vazio="Selecionar" opcoes={(props ?? []).map((p) => ({ valor: p.id, rotulo: p.nome }))} />
+        )}
+        {f.propriedade_id && (talhoes?.length ?? 0) > 0 && (
+          <Escolha rotulo="Qual talhão?" valor={f.talhao_id} onChange={set('talhao_id')} vazio="Propriedade inteira" opcoes={(talhoes ?? []).map((t) => ({ valor: t.id, rotulo: `${t.nome}${t.cultura ? ' · ' + t.cultura : ''}` }))} />
+        )}
+        {f.tipo === 'tecnica' && (
+          <Escolha rotulo="Estádio da cultura" valor={f.estadio} onChange={set('estadio')} vazio="Selecionar" opcoes={[...new Set([...ESTADIOS, ...(f.estadio ? [f.estadio] : [])])].map((e) => ({ valor: e, rotulo: e }))} />
+        )}
+        <div className="linha">
+          <Campo rotulo="Data e hora" valor={f.data_hora} onChange={set('data_hora')} tipo="datetime-local" />
+        </div>
+
+        <Complemento titulo="Observações de campo" sub="Pragas, doenças, daninhas, stand, sintomas" valor={f.observacoes} onChange={set('observacoes')} placeholder="O que você viu na visita" />
+        {f.tipo !== 'relacionamento' && (
+          <Complemento titulo="Recomendações" sub="O que foi orientado ao produtor" valor={f.recomendacoes} onChange={set('recomendacoes')} placeholder="Ex.: aplicar fungicida em 7 dias" />
+        )}
         {f.tipo === 'negocio' && (
           <>
-            <Texto rotulo="Produtos de interesse" valor={f.produtos_interesse} onChange={set('produtos_interesse')} />
-            <Campo rotulo="Valor estimado (R$)" valor={f.valor_estimado} onChange={set('valor_estimado')} modo="decimal" />
+            <Complemento titulo="Produtos de interesse" valor={f.produtos_interesse} onChange={set('produtos_interesse')} max={500} placeholder="Produtos, volumes, prazos" />
+            <Campo rotulo="Valor estimado (R$)" valor={f.valor_estimado} onChange={set('valor_estimado')} modo="decimal" placeholder="0,00" />
           </>
         )}
-      </Grupo>
 
-      <Grupo titulo="Fotos">
-        {fotos.length > 0 && (
+        <div className="bloco">
+          <span className="bloco-titulo">
+            <b>Fotos</b>
+            <small>Guardam a localização e sobem quando houver sinal</small>
+          </span>
           <div className="galeria">
             {fotos.map((ft) => (
               <div className="foto-nova" key={ft.id}>
                 <img src={ft.url} alt="" />
                 <button type="button" aria-label="Remover foto" onClick={() => setFotos((s) => s.filter((x) => x.id !== ft.id))}>
-                  <Icone nome="lixo" tam={16} />
+                  <Icone nome="fechar" tam={16} />
                 </button>
               </div>
             ))}
+            <label className="add-foto">
+              <Icone nome="camera" tam={24} />
+              Adicionar
+              <input type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => addFotos(e.target.files)} />
+            </label>
           </div>
-        )}
-        <label className="botao claro">
-          <Icone nome="camera" tam={18} /> {fotos.length ? 'Adicionar mais fotos' : 'Tirar ou escolher fotos'}
-          <input type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => addFotos(e.target.files)} />
-        </label>
-        <p className="dica">As fotos guardam a localização e são enviadas quando houver sinal.</p>
-      </Grupo>
+        </div>
 
-      <Grupo titulo="Próximo passo">
-        <Campo rotulo="Próxima visita" valor={f.proxima_visita} onChange={set('proxima_visita')} tipo="date" dica="Aparece na tela inicial em Próximas visitas." />
-      </Grupo>
-
-      {erro && <p className="aviso erro">{erro}</p>}
-      <div className="acoes-rodape">
-        <button className="botao grande" type="submit" disabled={!f.cliente_id || salvando}>
-          <Icone nome="check" tam={20} /> {salvando ? 'Salvando…' : 'Salvar visita'}
-        </button>
+        <Campo rotulo="Próxima visita" valor={f.proxima_visita} onChange={set('proxima_visita')} tipo="date" dica="Aparece no início e na agenda." />
+        {erro && <p className="aviso erro">{erro}</p>}
+        {id && <BotaoConfirmar rotulo="Excluir visita" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
       </div>
-      {id && <BotaoConfirmar rotulo="Excluir visita" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
-    </form>
+      <div className="rodape-fixo">
+        <div className="miolo">
+          <button type="button" className="botao largo" disabled={!f.cliente_id} onClick={continuar}>
+            Continuar
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }

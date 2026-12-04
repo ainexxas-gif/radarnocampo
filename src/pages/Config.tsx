@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configSupabase, salvarConfigSupabase, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
-import { Campo } from '../components/ui'
+import { Campo, PontoSync } from '../components/ui'
+import { setMeta, getMeta } from '../db'
+import { aplicarTema, temaSalvo } from '../tema'
 import { Icone, Radar } from '../components/Icone'
 import { fmtData } from '../util'
 
@@ -19,13 +21,27 @@ export default function Config() {
   const [msg, setMsg] = useState('')
   const [st, setSt] = useState<EstadoSync | null>(null)
   const [, forcar] = useState(0)
+  const [tema, setTema] = useState(temaSalvo())
+  const [nomeLocal, setNomeLocal] = useState('')
+  useEffect(() => {
+    getMeta<string>('nome_usuario').then((n) => setNomeLocal(n ?? ''))
+  }, [])
+  const trocarTema = () => {
+    const t = tema === 'dark' ? 'light' : 'dark'
+    aplicarTema(t)
+    setTema(t)
+  }
 
   useEffect(() => ouvirSync(setSt), [])
   useEffect(() => {
     const sb = supabase()
     if (!sb) return
-    sb.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSessao(s))
+    const guardar = (s: Session | null) => {
+      setSessao(s)
+      if (s) setMeta('nome_usuario', (s.user.user_metadata?.nome as string) || s.user.email?.split('@')[0] || '')
+    }
+    sb.auth.getSession().then(({ data }) => guardar(data.session))
+    const { data } = sb.auth.onAuthStateChange((_e, s) => guardar(s))
     return () => data.subscription.unsubscribe()
   }, [editandoCfg])
 
@@ -78,15 +94,71 @@ export default function Config() {
 
   const sb = supabase()
 
+  const temaBtn = (
+    <button className="linha-acao" onClick={trocarTema} style={{ width: '100%', cursor: 'pointer', border: '1px solid var(--borda)' }}>
+      <Icone nome={tema === 'dark' ? 'sol' : 'lua'} tam={20} />
+      <span style={{ textAlign: 'left' }}>{tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}</span>
+      <Icone nome="seta" tam={18} />
+    </button>
+  )
+
+  if (sessao) {
+    const nomeU = (sessao.user.user_metadata?.nome as string) || sessao.user.email || ''
+    return (
+      <>
+        <header className="ceu redondo" style={{ paddingBottom: 28 }}>
+          <div className="miolo">
+            <div className="perfil" style={{ marginTop: 0 }}>
+              <span className="avatar grande">{nomeU.slice(0, 1).toUpperCase()}</span>
+              <div style={{ minWidth: 0 }}>
+                <h1>{nomeU}</h1>
+                <p>{sessao.user.email}</p>
+                <PontoSync />
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="miolo pilha" style={{ paddingTop: 16 }}>
+          {msg && <p className="aviso">{msg}</p>}
+          <button className="linha-acao" onClick={() => sincronizar()} style={{ width: '100%', cursor: 'pointer', border: '1px solid var(--borda)' }}>
+            <Icone nome="sync" tam={20} />
+            <span style={{ textAlign: 'left' }}>
+              Sincronizar agora
+              <br />
+              <small style={{ color: 'var(--suave)', fontSize: 12.5 }}>
+                {st?.rodando ? 'Sincronizando…' : st?.erro ? 'Último erro: ' + st.erro : st?.ultimoSync ? 'Última vez: ' + fmtData(st.ultimoSync) : 'Ainda não sincronizou nesta sessão'}
+              </small>
+            </span>
+            <Icone nome="seta" tam={18} />
+          </button>
+          {temaBtn}
+          {confirmaSair > 0 && (
+            <p className="alerta">
+              Há {confirmaSair} {confirmaSair === 1 ? 'registro ainda não enviado' : 'registros ainda não enviados'}. Se sair agora, eles serão perdidos. Toque em sair de novo para confirmar.
+            </p>
+          )}
+          <button className={'botao perigo largo' + (confirmaSair ? ' armado' : '')} onClick={sair} style={{ marginTop: 8 }}>
+            <Icone nome="sair" tam={18} /> {confirmaSair ? 'Sair mesmo assim' : 'Sair da conta'}
+          </button>
+          <p className="dica" style={{ marginTop: 12 }}>
+            Radar no Campo · versão {__VERSAO__}
+          </p>
+        </div>
+      </>
+    )
+  }
+
   return (
-    <>
-      <section className="entrada">
-        <div className="entrada-in">
-          <h1>
-            <Radar tam={44} /> Radar no Campo
-          </h1>
-          <p>Visitas, clientes e talhões na palma da mão. Tudo fica salvo no celular e sobe sozinho quando o sinal volta.</p>
-          <div className="fatos">
+    <section className="palco">
+      <div className="palco-in">
+        <div>
+          <span className="eyebrow">App do consultor agronômico</span>
+          <div className="marca-g">
+            <Radar tam={60} />
+            <h1>Radar no Campo</h1>
+          </div>
+          <p className="lead">Da porteira ao relatório. Cada visita, cliente e talhão fica no seu bolso, funciona sem sinal e chega organizado no escritório.</p>
+          <div className="selos">
             <span>
               <Icone nome="semsinal" tam={15} /> Funciona sem sinal
             </span>
@@ -97,88 +169,139 @@ export default function Config() {
               <Icone nome="whats" tam={15} /> Relatório no WhatsApp
             </span>
           </div>
-        </div>
-      </section>
 
-      <div className="pagina sobe">
-        {msg && <p className="aviso">{msg}</p>}
-
-        {!sb || editandoCfg ? (
-          <form className="cartao" onSubmit={salvarCfg}>
-            <h2>Conectar ao servidor</h2>
-            <p className="dica">
-              Sem isso o app já funciona, mas os dados ficam só neste aparelho. Cole o endereço (Project URL) e a chave pública (publishable ou anon) do
-              seu projeto no Supabase.
-            </p>
-            <Campo rotulo="Project URL" valor={url} onChange={setUrl} placeholder="https://xxxx.supabase.co" obrigatorio />
-            <Campo rotulo="Chave pública (publishable ou anon)" valor={key} onChange={setKey} obrigatorio />
-            <button className="botao grande azul" type="submit">
-              Salvar conexão
-            </button>
-          </form>
-        ) : sessao ? (
-          <div className="cartao">
-            <div className="ficha-topo">
-              <span className="avatar verde">
-                <Icone nome="conta" tam={22} />
-              </span>
+          {!sb || editandoCfg ? (
+            <form className="cartao-login" onSubmit={salvarCfg}>
               <div>
-                <b style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{(sessao.user.user_metadata?.nome as string) || sessao.user.email}</b>
-                <br />
-                <small>{sessao.user.email}</small>
+                <b style={{ fontSize: 17 }}>Conectar ao servidor</b>
+                <p className="dica" style={{ marginTop: 4 }}>
+                  Sem isso o app já funciona, mas os dados ficam só neste aparelho. Cole o Project URL e a chave pública (publishable ou anon) do seu Supabase.
+                </p>
+              </div>
+              {msg && <p className="aviso">{msg}</p>}
+              <Campo rotulo="Project URL" valor={url} onChange={setUrl} placeholder="https://xxxx.supabase.co" />
+              <Campo rotulo="Chave pública" valor={key} onChange={setKey} placeholder="sb_publishable_…" />
+              <button className="botao largo" type="submit" disabled={!url || !key}>
+                Salvar conexão
+              </button>
+              <label className="campo">
+                <span>Enquanto isso, como você quer ser chamado?</span>
+                <input value={nomeLocal} placeholder="Seu nome" onChange={(e) => setNomeLocal(e.target.value)} onBlur={() => setMeta('nome_usuario', nomeLocal.trim())} />
+              </label>
+            </form>
+          ) : (
+            <form className="cartao-login" onSubmit={autenticar}>
+              <div className="segmento dois">
+                <button type="button" className={modo === 'entrar' ? 'ativo' : ''} onClick={() => setModo('entrar')}>
+                  Entrar
+                </button>
+                <button type="button" className={modo === 'criar' ? 'ativo' : ''} onClick={() => setModo('criar')}>
+                  Criar conta
+                </button>
+              </div>
+              {msg && <p className="aviso">{msg}</p>}
+              {modo === 'criar' && <Campo rotulo="Seu nome" valor={nome} onChange={setNome} obrigatorio />}
+              <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
+              <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio dica="Mínimo de 6 caracteres." />
+              <button className="botao largo" type="submit">
+                {modo === 'entrar' ? 'Entrar' : 'Criar minha conta'}
+              </button>
+              <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
+              <button type="button" className="botao peq branco" onClick={() => setEditandoCfg(true)} style={{ alignSelf: 'flex-start' }}>
+                Alterar servidor
+              </button>
+            </form>
+          )}
+          <div style={{ maxWidth: 470, marginTop: 12 }}>{temaBtn}</div>
+        </div>
+
+        <div className="cena" aria-hidden="true">
+          <span className="pino" style={{ top: 30, left: '12%', zIndex: 2 }}>
+            <Icone nome="pin" tam={15} /> Rio Verde · GO
+          </span>
+          <div className="fone">
+            <div className="fone-tela">
+              <span className="fone-ilha" />
+              <div className="fone-ceu">
+                <b>Bom dia, {nomeLocal.split(' ')[0] || 'Rafael'}</b>
+                <small>● Tudo sincronizado</small>
+              </div>
+              <div className="fone-corpo">
+                <div className="clima" style={{ marginTop: 0, gap: 5 }}>
+                  <div className="cx clima-grande" style={{ gap: 0 }}>
+                    <small>Rio Verde - GO</small>
+                    <div className="temp" style={{ fontSize: 22 }}>
+                      <Icone nome="solnuvem" tam={18} />
+                      27º
+                    </div>
+                    <small>Parcialmente nublado</small>
+                  </div>
+                  <div className="clima-col" style={{ gap: 5 }}>
+                    <div className="cx">
+                      <small>Temp. máxima</small>
+                      <b>31º</b>
+                    </div>
+                    <div className="cx">
+                      <small>Temp. mínima</small>
+                      <b>19º</b>
+                    </div>
+                  </div>
+                </div>
+                <div className="banner">
+                  <div>
+                    <b>Sua carteira no mês</b>
+                    <small>31 de 40 clientes visitados</small>
+                  </div>
+                  <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
+                </div>
+                <b style={{ fontSize: 12.5, margin: '4px 2px 0' }}>Próximas visitas</b>
+                <div className="cv">
+                  <div className="cv-titulo">Fazenda Boa Esperança</div>
+                  <div className="cv-chips">
+                    <span className="chip azul">Visita técnica</span>
+                    <span className="chip verde">Hoje</span>
+                  </div>
+                  <div className="cv-linha" style={{ marginTop: 5 }}>
+                    <Icone nome="pin" tam={10} /> GO-174, km 30 · Rio Verde
+                  </div>
+                </div>
+                <div className="cv">
+                  <div className="cv-titulo">Agropecuária Serra Azul</div>
+                  <div className="cv-chips">
+                    <span className="chip verde">Negócio</span>
+                    <span className="chip neutro">Amanhã</span>
+                  </div>
+                </div>
               </div>
             </div>
-            <p className="dica">
-              {st?.rodando
-                ? 'Sincronizando…'
-                : st?.erro
-                  ? 'Último erro: ' + st.erro
-                  : st?.ultimoSync
-                    ? 'Última sincronização: ' + fmtData(st.ultimoSync)
-                    : 'Ainda não sincronizou nesta sessão.'}
-            </p>
-            <button className="botao azul" onClick={() => sincronizar()}>
-              <Icone nome="sync" tam={18} /> Sincronizar agora
-            </button>
-            {confirmaSair > 0 && (
-              <p className="alerta">
-                Há {confirmaSair} {confirmaSair === 1 ? 'registro ainda não enviado' : 'registros ainda não enviados'}. Se sair agora, eles serão perdidos. Toque em
-                Sair de novo para confirmar.
-              </p>
-            )}
-            <button className={'botao perigo' + (confirmaSair ? ' armado' : '')} onClick={sair}>
-              <Icone nome="sair" tam={18} /> {confirmaSair ? 'Sair mesmo assim' : 'Sair da conta'}
-            </button>
           </div>
-        ) : (
-          <form className="cartao" onSubmit={autenticar}>
-            <div className="tipos dois">
-              <button type="button" className={modo === 'entrar' ? 'ativo' : ''} onClick={() => setModo('entrar')}>
-                Entrar
-              </button>
-              <button type="button" className={modo === 'criar' ? 'ativo' : ''} onClick={() => setModo('criar')}>
-                Criar conta
-              </button>
+          <div className="flutua" style={{ top: 70, right: '2%' }}>
+            <span className="ok">
+              <Icone nome="check" tam={16} />
+            </span>
+            <div>
+              <b>Visita realizada</b>
+              <small>Fazenda Boa Esperança · 10:12</small>
             </div>
-            {modo === 'criar' && <Campo rotulo="Seu nome" valor={nome} onChange={setNome} obrigatorio />}
-            <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
-            <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio dica="Mínimo de 6 caracteres." />
-            <button className="botao grande" type="submit">
-              {modo === 'entrar' ? 'Entrar' : 'Criar minha conta'}
-            </button>
-            <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
-          </form>
-        )}
-
-        {sb && !editandoCfg && !sessao && (
-          <button className="botao contorno" onClick={() => setEditandoCfg(true)}>
-            Alterar conexão com o servidor
-          </button>
-        )}
-
-        <p className="dica rodape">Radar no Campo · versão {__VERSAO__}</p>
+          </div>
+          <div className="flutua" style={{ top: 250, left: '0%', animationDelay: '-2s' }}>
+            <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
+            <div>
+              <b>Carteira</b>
+              <small>clientes visitados no mês</small>
+            </div>
+          </div>
+          <div className="flutua" style={{ bottom: 70, right: '0%', animationDelay: '-4s', display: 'block' }}>
+            <small>Visitas na semana</small>
+            <div className="barras">
+              {[22, 30, 26, 40, 34, 14, 8].map((h, i) => (
+                <i key={i} className={i === 3 ? 'v' : ''} style={{ height: h }} />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
-    </>
+    </section>
   )
 }
 
