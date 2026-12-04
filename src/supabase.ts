@@ -23,10 +23,15 @@ export function limparUrl(u: string) {
   return u.trim().replace(/\/(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '')
 }
 
+/** true quando o servidor vem embutido na publicação (caso normal do produto). */
+export const servidorFixo = !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+
 export function configSupabase() {
+  // Servidor embutido sempre vence: o cliente final nunca precisa (nem consegue) trocar.
+  if (servidorFixo) return { url: limparUrl(import.meta.env.VITE_SUPABASE_URL), key: import.meta.env.VITE_SUPABASE_ANON_KEY as string }
   return {
-    url: limparUrl(lerLS(LS_URL) || import.meta.env.VITE_SUPABASE_URL || ''),
-    key: lerLS(LS_KEY) || import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+    url: limparUrl(lerLS(LS_URL)),
+    key: lerLS(LS_KEY),
   }
 }
 

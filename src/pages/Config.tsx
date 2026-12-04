@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { configSupabase, salvarConfigSupabase, supabase } from '../supabase'
+import { configSupabase, salvarConfigSupabase, servidorFixo, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
 import { Campo, PontoSync } from '../components/ui'
 import { setMeta, getMeta } from '../db'
@@ -207,9 +207,11 @@ export default function Config() {
                 {modo === 'entrar' ? 'Entrar' : 'Criar minha conta'}
               </button>
               <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
-              <button type="button" className="botao peq branco" onClick={() => setEditandoCfg(true)} style={{ alignSelf: 'flex-start' }}>
-                Alterar servidor
-              </button>
+              {!servidorFixo && (
+                <button type="button" className="botao peq branco" onClick={() => setEditandoCfg(true)} style={{ alignSelf: 'flex-start' }}>
+                  Alterar servidor
+                </button>
+              )}
             </form>
           )}
           <div style={{ maxWidth: 470, marginTop: 12 }}>{temaBtn}</div>
