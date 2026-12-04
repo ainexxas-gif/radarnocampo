@@ -121,13 +121,6 @@ export default function Config() {
 
   const sb = supabase()
 
-  const temaBtn = (
-    <button className="linha-acao" onClick={trocarTema} style={{ width: '100%', cursor: 'pointer', border: '1px solid var(--borda)' }}>
-      <Icone nome={tema === 'dark' ? 'sol' : 'lua'} tam={20} />
-      <span style={{ textAlign: 'left' }}>{tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}</span>
-      <Icone nome="seta" tam={18} />
-    </button>
-  )
 
   if (sessao) {
     const nomeU = (sessao.user.user_metadata?.nome as string) || sessao.user.email || ''
@@ -193,7 +186,6 @@ export default function Config() {
               <i />
             </button>
           )}
-          {temaBtn}
           {confirmaSair > 0 && (
             <p className="alerta">
               Há {confirmaSair} {confirmaSair === 1 ? 'registro ainda não enviado' : 'registros ainda não enviados'}. Se sair agora, eles serão perdidos. Toque em sair de novo para confirmar.

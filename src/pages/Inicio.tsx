@@ -8,6 +8,7 @@ import type { Rascunho } from '../rascunho'
 import { hojeLocal } from '../util'
 import { CartaoVisita, PontoSync, useEstadoSync } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { BotaoTema } from '../components/ui'
 import { descreverTempo, useClima } from '../clima'
 import { texturaCultura } from '../texturas'
 
@@ -133,17 +134,17 @@ export default function Inicio() {
             <PontoSync />
           </div>
           <button
-            className={'btn-redondo btn-offline' + (offline ? ' on' : '')}
+            type="button"
+            role="switch"
+            className={'chave-rede' + (offline ? ' off' : '')}
             onClick={() => definirModoOffline(!offline)}
-            aria-pressed={offline}
-            aria-label={offline ? 'Desligar modo offline' : 'Ligar modo offline'}
-            title={offline ? 'Modo offline ligado' : 'Ficar offline'}
+            aria-checked={!offline}
+            aria-label={offline ? 'Modo offline ligado. Toque para ficar online' : 'Online. Toque para ficar offline'}
           >
-            <Icone nome={offline ? 'semsinal' : 'nuvem'} tam={20} />
+            <span className="chave-txt">{offline ? 'Offline' : 'Online'}</span>
+            <span className="chave-bola" />
           </button>
-          <Link to="/config" className="btn-redondo claro" aria-label="Minha conta">
-            <Icone nome="conta" tam={22} />
-          </Link>
+          <BotaoTema />
         </div>
       </header>
 

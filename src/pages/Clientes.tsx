@@ -47,8 +47,8 @@ export default function Clientes() {
               <small className="mini">{d.clientes.length} {d.clientes.length === 1 ? 'cliente' : 'clientes'} na carteira</small>
               <h1 className="gigante">Clientes</h1>
             </div>
-            <Link to="/clientes/novo" className="btn-redondo" aria-label="Novo cliente">
-              <Icone nome="mais" tam={22} />
+            <Link to="/clientes/novo" className="botao medio sinal">
+              <Icone nome="mais" tam={18} /> Novo cliente
             </Link>
           </div>
           <label className="busca">

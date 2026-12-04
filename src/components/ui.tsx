@@ -6,8 +6,25 @@ import type { TipoVisita, Visita } from '../db'
 import { contarPendentes, ouvirSync, type EstadoSync } from '../sync'
 import { supabase } from '../supabase'
 import { Icone } from './Icone'
+import { aplicarTema, temaSalvo } from '../tema'
 import { useModoOffline } from '../offline'
 import { modelo } from '../relatorios'
+
+/** Sol/lua: troca entre tema claro e escuro. */
+export function BotaoTema() {
+  const [tema, setTema] = useState(temaSalvo())
+  useEffect(() => {
+    const f = () => setTema(temaSalvo())
+    window.addEventListener('tema', f)
+    return () => window.removeEventListener('tema', f)
+  }, [])
+  const escuro = tema === 'dark'
+  return (
+    <button type="button" className="btn-redondo" onClick={() => aplicarTema(escuro ? 'light' : 'dark')} aria-label={escuro ? 'Usar tema claro' : 'Usar tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'}>
+      <Icone nome={escuro ? 'sol' : 'lua'} tam={20} />
+    </button>
+  )
+}
 
 export function Campo(props: {
   rotulo: string

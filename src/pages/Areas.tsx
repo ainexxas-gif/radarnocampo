@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
-import { Avatar, Pendente, Vazio } from '../components/ui'
+import { Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { texturaCultura } from '../texturas'
 
@@ -15,7 +15,7 @@ function haQuanto(iso?: string) {
 }
 
 export default function Areas() {
-  const [aba, setAba] = useState<'areas' | 'produtores'>('areas')
+  const aba = 'areas' as 'areas' | 'produtores'
   const [busca, setBusca] = useState('')
   const d = useLiveQuery(async () => {
     const props = ativos(await db.propriedades.toArray())
@@ -35,7 +35,6 @@ export default function Areas() {
   const props = d.props
     .filter((p) => !f || sem(`${p.nome} ${nomes.get(p.cliente_id) ?? ''} ${p.municipio ?? ''} ${p.cultura ?? ''}`).includes(f))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  const clientes = d.clientes.filter((c) => !f || sem(`${c.nome} ${c.municipio ?? ''}`).includes(f))
   const area = d.props.reduce((s, p) => {
     const ts = d.talhoes.filter((t) => t.propriedade_id === p.id)
     return s + (p.area_total_ha ?? ts.reduce((x, t) => x + (t.area_ha ?? 0), 0))
@@ -63,17 +62,7 @@ export default function Areas() {
         </div>
       </header>
       <div className="miolo pilha" style={{ paddingTop: 16 }}>
-        <div className="segmento dois">
-          <button className={aba === 'areas' ? 'ativo' : ''} onClick={() => setAba('areas')}>
-            Propriedades · {d.props.length}
-          </button>
-          <button className={aba === 'produtores' ? 'ativo' : ''} onClick={() => setAba('produtores')}>
-            Produtores · {d.clientes.length}
-          </button>
-        </div>
-
-        {aba === 'areas' ? (
-          props.length === 0 ? (
+        {props.length === 0 ? (
             <Vazio>
               {busca ? 'Nada encontrado.' : 'Cadastre a primeira propriedade da safra. Os talhões são opcionais.'}
               {!busca && (
@@ -122,32 +111,7 @@ export default function Areas() {
                 </Link>
               )
             })
-          )
-        ) : clientes.length === 0 ? (
-          <Vazio>{busca ? 'Nenhum produtor encontrado.' : 'Os produtores aparecem aqui ao cadastrar as propriedades.'}</Vazio>
-        ) : (
-          <ul className="lista">
-            {clientes.map((c) => {
-              const n = d.props.filter((p) => p.cliente_id === c.id).length
-              return (
-                <li key={c.id}>
-                  <Link to={`/clientes/${c.id}`} className="cl">
-                    <Avatar nome={c.nome} />
-                    <div>
-                      <b>{c.nome}</b>
-                      <small>
-                        {[c.municipio, c.uf].filter(Boolean).join(' - ')}
-                        {(c.municipio || c.uf) && n > 0 && ' · '}
-                        {n > 0 && `${n} ${n === 1 ? 'propriedade' : 'propriedades'}`}
-                      </small>
-                    </div>
-                    <Icone nome="seta" tam={20} className="seta" />
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+          )}
       </div>
     </>
   )

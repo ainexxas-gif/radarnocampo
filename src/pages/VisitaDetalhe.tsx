@@ -1,66 +1,215 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, fotoBlob, type Foto } from '../db'
+import { ativos, db, fotoBlob, getMeta, type Foto } from '../db'
+import { useAcesso } from '../acesso'
+import { entregarPdf, gerarPdfVisita, podeCompartilharArquivo, type PdfPronto } from '../pdf'
 import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { LinkMapa } from '../components/Mapa'
 import { fmtData, fmtDia, fmtHora, TIPOS_VISITA } from '../util'
 import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
-function FotoVisita({ foto, local }: { foto: Foto; local?: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  const [aberta, setAberta] = useState(false)
-  const [usarNuvem, setUsarNuvem] = useState(false)
+type FotoUrl = { foto: Foto; url: string | null }
+
+/** Fotos da visita: miniaturas com hora e local; ao tocar, abre um visor dentro do app. */
+function GaleriaVisita({ fotos, local }: { fotos: Foto[]; local?: string }) {
+  const [itens, setItens] = useState<FotoUrl[]>([])
+  const [aberta, setAberta] = useState<number | null>(null)
   useEffect(() => {
-    const blob = usarNuvem ? undefined : fotoBlob(foto)
-    if (blob) {
-      const u = URL.createObjectURL(blob)
-      setUrl(u)
-      return () => URL.revokeObjectURL(u)
+    let vivo = true
+    const criadas: string[] = []
+    Promise.all(
+      fotos.map(async (foto): Promise<FotoUrl> => {
+        try {
+          const blob = fotoBlob(foto)
+          if (blob) {
+            const bytes = await blob.arrayBuffer() // confirma que o arquivo está legível
+            const u = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
+            criadas.push(u)
+            return { foto, url: u }
+          }
+        } catch {
+          /* arquivo perdido neste aparelho: tenta a nuvem */
+        }
+        if (foto.caminho) {
+          const r = await supabase()?.storage.from('fotos').createSignedUrl(foto.caminho, 3600)
+          return { foto, url: r?.data?.signedUrl ?? null }
+        }
+        return { foto, url: null }
+      }),
+    ).then((x) => vivo && setItens(x))
+    return () => {
+      vivo = false
+      criadas.forEach((u) => URL.revokeObjectURL(u))
     }
-    if (foto.caminho) {
-      supabase()
-        ?.storage.from('fotos')
-        .createSignedUrl(foto.caminho, 3600)
-        .then(({ data }) => setUrl(data?.signedUrl ?? null))
-    } else setUrl(null)
-  }, [foto, usarNuvem])
-  const quando = new Date(foto.tirada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-  const coord = foto.lat != null && foto.lng != null ? `${foto.lat.toFixed(5)}, ${foto.lng.toFixed(5)}` : null
+  }, [fotos])
   return (
-    <figure className="foto-item">
-      {url ? (
-        <button type="button" className="foto-abrir" onClick={() => setAberta(true)} aria-label="Ver foto">
-          <img src={url} alt="" onError={() => (!usarNuvem && foto.caminho ? setUsarNuvem(true) : setUrl(null))} />
-        </button>
-      ) : (
-        <div className="foto-vazia">Foto indisponível neste aparelho</div>
-      )}
-      <figcaption>
-        <Icone nome="relogio" tam={12} /> {quando}
-        <br />
-        <Icone nome="pin" tam={12} /> {coord ?? 'Sem GPS'}
-      </figcaption>
-      {aberta && url && (
-        <div className="visor" role="dialog" aria-label="Foto" onClick={() => setAberta(false)}>
-          <button type="button" className="visor-fechar" aria-label="Fechar">
-            <Icone nome="fechar" tam={22} />
-          </button>
-          <img src={url} alt="" />
-          <div className="visor-info" onClick={(e) => e.stopPropagation()}>
-            <b>{quando}{local ? ' · ' + local : ''}</b>
-            {coord ? (
-              <a href={`https://maps.google.com/?q=${foto.lat},${foto.lng}`} target="_blank" rel="noreferrer">
-                <Icone nome="pin" tam={14} /> {coord} · abrir no mapa
-              </a>
+    <>
+      <div className="galeria">
+        {itens.map(({ foto, url }, i) => (
+          <figure className="foto-item" key={foto.id}>
+            {url ? (
+              <button type="button" className="foto-abrir" onClick={() => setAberta(i)} aria-label="Ver foto">
+                <img src={url} alt="" />
+              </button>
             ) : (
-              <span>Sem GPS</span>
+              <div className="foto-vazia">Foto indisponível neste aparelho</div>
             )}
+            <figcaption>
+              <Icone nome="relogio" tam={12} /> {quandoFoto(foto)}
+              <br />
+              <Icone nome="pin" tam={12} /> {coordFoto(foto) ?? 'Sem GPS'}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      {aberta != null && itens[aberta] && <Visor itens={itens} i={aberta} setI={setAberta} local={local} />}
+    </>
+  )
+}
+
+const quandoFoto = (f: Foto) => new Date(f.tirada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const coordFoto = (f: Foto) => (f.lat != null && f.lng != null ? `${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}` : null)
+
+function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (n: number | null) => void; local?: string }) {
+  const comUrl = itens.map((x, n) => (x.url ? n : -1)).filter((n) => n >= 0)
+  const pos = comUrl.indexOf(i)
+  const ir = (d: number) => {
+    const n = comUrl[pos + d]
+    if (n != null) setI(n)
+  }
+  const [toque, setToque] = useState<number | null>(null)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setI(null)
+      if (e.key === 'ArrowRight') ir(1)
+      if (e.key === 'ArrowLeft') ir(-1)
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  })
+  const { foto, url } = itens[i]
+  const coord = coordFoto(foto)
+  async function baixar() {
+    if (!url) return
+    const blob = await (await fetch(url)).blob()
+    const nome = `foto-${new Date(foto.tirada_em).toLocaleString('pt-BR').replace(/[/:, ]+/g, '-')}.jpg`
+    const arq = new File([blob], nome, { type: 'image/jpeg' })
+    if (navigator.canShare?.({ files: [arq] })) {
+      try {
+        await navigator.share({ files: [arq] })
+        return
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return
+      }
+    }
+    const u = URL.createObjectURL(arq)
+    const a = document.createElement('a')
+    a.href = u
+    a.download = nome
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(u), 30000)
+  }
+  return (
+    <div className="visor" role="dialog" aria-label="Foto" onClick={() => setI(null)}>
+      <div className="visor-barra" onClick={(e) => e.stopPropagation()}>
+        <span className="visor-conta">
+          {pos + 1} de {comUrl.length}
+        </span>
+        <button type="button" className="visor-btn" onClick={baixar} aria-label="Baixar foto">
+          <Icone nome="baixar" tam={20} /> Baixar
+        </button>
+        <button type="button" className="visor-btn redondo" onClick={() => setI(null)} aria-label="Fechar">
+          <Icone nome="fechar" tam={22} />
+        </button>
+      </div>
+      <div
+        className="visor-palco"
+        onTouchStart={(e) => setToque(e.touches.length === 1 ? e.touches[0].clientX : null)}
+        onTouchEnd={(e) => {
+          if (toque == null) return
+          const dx = e.changedTouches[0].clientX - toque
+          if (Math.abs(dx) > 50) ir(dx < 0 ? 1 : -1)
+          setToque(null)
+        }}
+      >
+        {pos > 0 && (
+          <button type="button" className="visor-seta esq" aria-label="Foto anterior" onClick={(e) => { e.stopPropagation(); ir(-1) }}>
+            <Icone nome="voltar" tam={24} />
+          </button>
+        )}
+        <img src={url!} alt="" onClick={(e) => e.stopPropagation()} />
+        {pos < comUrl.length - 1 && (
+          <button type="button" className="visor-seta dir" aria-label="Próxima foto" onClick={(e) => { e.stopPropagation(); ir(1) }}>
+            <Icone nome="seta" tam={24} />
+          </button>
+        )}
+      </div>
+      <div className="visor-info" onClick={(e) => e.stopPropagation()}>
+        <b>
+          {quandoFoto(foto)}
+          {local ? ' · ' + local : ''}
+        </b>
+        {coord ? (
+          <LinkMapa p={{ lat: foto.lat!, lng: foto.lng!, titulo: 'Local da foto', sub: quandoFoto(foto) }} className="link-mapa claro">
+            <Icone nome="pin" tam={14} /> {coord} · ver no mapa
+          </LinkMapa>
+        ) : (
+          <span>Sem GPS</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function BotaoPdf({ visitaId }: { visitaId: string }) {
+  const acesso = useAcesso()
+  const [estado, setEstado] = useState<'parado' | 'gerando' | 'erro'>('parado')
+  const [pdf, setPdf] = useState<PdfPronto | null>(null)
+  const compartilha = podeCompartilharArquivo()
+  async function gerar() {
+    setEstado('gerando')
+    try {
+      const consultor = (await getMeta<string>('nome_usuario')) ?? ''
+      setPdf(await gerarPdfVisita(visitaId, { consultor, empresa: acesso?.empresa }))
+      setEstado('parado')
+    } catch {
+      setEstado('erro')
+    }
+  }
+  if (pdf)
+    return (
+      <div className="pdf-pronto">
+        <div className="pdf-nome">
+          <span className="pdf-ico">PDF</span>
+          <div>
+            <b>{pdf.nome}</b>
+            <small>Pronto para mandar ao cliente</small>
           </div>
         </div>
-      )}
-    </figure>
+        <div className="linha">
+          {compartilha && (
+            <button type="button" className="botao sinal largo" onClick={() => entregarPdf(pdf, 'compartilhar')}>
+              <Icone nome="whats" tam={18} /> Enviar
+            </button>
+          )}
+          <button type="button" className={'botao largo ' + (compartilha ? 'claro' : 'sinal')} onClick={() => entregarPdf(pdf, 'baixar')}>
+            <Icone nome="baixo" tam={18} /> Baixar
+          </button>
+        </div>
+      </div>
+    )
+  return (
+    <>
+      <button type="button" className="botao largo" onClick={gerar} disabled={estado === 'gerando'}>
+        <Icone nome="relatorio" tam={20} /> {estado === 'gerando' ? 'Montando o PDF…' : 'Gerar PDF da visita'}
+      </button>
+      {estado === 'erro' && <p className="aviso erro">Não deu para gerar o PDF. Tente de novo.</p>}
+    </>
   )
 }
 
@@ -112,18 +261,18 @@ export default function VisitaDetalhe() {
     [
       'Check-in',
       v.checkin_lat != null && (
-        <a href={`https://www.google.com/maps?q=${v.checkin_lat},${v.checkin_lng}`} target="_blank" rel="noreferrer">
+        <LinkMapa p={{ lat: v.checkin_lat, lng: v.checkin_lng!, titulo: 'Check-in', sub: v.checkin_em ? fmtHora(v.checkin_em) : undefined }}>
           {v.checkin_em ? fmtHora(v.checkin_em) + ' · ' : ''}ver no mapa · precisão de {v.checkin_precisao_m} m
-        </a>
+        </LinkMapa>
       ),
     ],
     [
       'Check-out',
       v.checkout_em &&
         (v.checkout_lat != null ? (
-          <a href={`https://www.google.com/maps?q=${v.checkout_lat},${v.checkout_lng}`} target="_blank" rel="noreferrer">
+          <LinkMapa p={{ lat: v.checkout_lat, lng: v.checkout_lng!, titulo: 'Check-out', sub: fmtHora(v.checkout_em) }}>
             {fmtHora(v.checkout_em)} · ver no mapa
-          </a>
+          </LinkMapa>
         ) : (
           `${fmtHora(v.checkout_em)} · sem GPS`
         )),
@@ -165,20 +314,17 @@ export default function VisitaDetalhe() {
             <div className="secao" style={{ marginTop: 8 }}>
               <h2>Fotos</h2>
             </div>
-            <div className="galeria">
-              {d.fotos.map((f) => (
-                <FotoVisita key={f.id} foto={f} local={d.talhao?.nome ?? d.prop?.nome} />
-              ))}
-            </div>
+            <GaleriaVisita fotos={d.fotos} local={d.talhao?.nome ?? d.prop?.nome} />
           </>
         )}
+        <BotaoPdf visitaId={v.id} />
         <a className="botao whats largo" href={linkWhats} target="_blank" rel="noreferrer">
           <Icone nome="whats" tam={20} /> Enviar resumo por WhatsApp
         </a>
         <Link to={`/visitas/${v.id}/editar`} className="botao claro largo">
           <Icone nome="editar" tam={18} /> Editar visita
         </Link>
-        <p className="dica">O relatório em PDF com a sua marca chega junto com as recomendações de calagem e adubação.</p>
+
       </div>
     </>
   )

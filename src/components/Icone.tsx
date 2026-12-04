@@ -1,5 +1,6 @@
 /** Ícones em SVG próprio (sem biblioteca nem rede). Traço 2, cantos arredondados. */
 const P: Record<string, string> = {
+  baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   email: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1M3.5 7l8.5 6.5L20.5 7',
   cadeado: 'M7 11h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1M8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 15v2',
   olho: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',

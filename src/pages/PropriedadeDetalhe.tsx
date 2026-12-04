@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir } from '../db'
 import { BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { LinkMapa } from '../components/Mapa'
 import { texturaCultura } from '../texturas'
 
 export default function PropriedadeDetalhe() {
@@ -59,9 +60,9 @@ export default function PropriedadeDetalhe() {
               <Icone nome="calmais" tam={18} /> {d.talhoes.length ? 'Visitar propriedade' : 'Registrar visita'}
             </Link>
             {p.lat != null && p.lng != null && (
-              <a className="botao medio vidro" href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noreferrer">
+              <LinkMapa className="botao medio vidro" p={{ lat: p.lat, lng: p.lng, titulo: p.nome, sub: [p.municipio, p.uf].filter(Boolean).join(' - ') }}>
                 <Icone nome="pin" tam={18} /> Ver no mapa
-              </a>
+              </LinkMapa>
             )}
           </div>
         </div>
