@@ -3,15 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, excluir, salvar, type Talhao } from '../db'
 import { BotaoConfirmar, Campo, Complemento, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
-import { num, pegarGps, txt } from '../util'
+import { CULTURAS, num, pegarGps, safraAtual, txt } from '../util'
 
-const CULTURAS = ['Soja', 'Milho', 'Milho safrinha', 'Algodão', 'Feijão', 'Trigo', 'Sorgo', 'Café', 'Cana-de-açúcar', 'Pastagem', 'Citros', 'Eucalipto']
-
-function safraAtual() {
-  const d = new Date()
-  const a = d.getFullYear()
-  return d.getMonth() >= 6 ? `${a}/${String(a + 1).slice(2)}` : `${a - 1}/${String(a).slice(2)}`
-}
 
 export default function TalhaoForm() {
   const { id } = useParams()

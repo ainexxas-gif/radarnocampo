@@ -65,3 +65,11 @@ export function hojeLocal(d = new Date()) {
   x.setMinutes(x.getMinutes() - x.getTimezoneOffset())
   return x.toISOString().slice(0, 10)
 }
+
+export const CULTURAS = ['Soja', 'Milho', 'Milho safrinha', 'Algodão', 'Feijão', 'Trigo', 'Sorgo', 'Café', 'Cana-de-açúcar', 'Pastagem', 'Citros', 'Eucalipto']
+
+/** Safra agrícola corrente: a partir de julho vira a próxima (ex.: 2026/27). */
+export function safraAtual(d = new Date()) {
+  const a = d.getFullYear()
+  return d.getMonth() >= 6 ? `${a}/${String(a + 1).slice(2)}` : `${a - 1}/${String(a).slice(2)}`
+}

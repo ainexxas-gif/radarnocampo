@@ -5,11 +5,14 @@ visitas técnicas, **funcionando sem sinal** e sincronizando quando a internet v
 
 É um PWA (app que roda no navegador e se instala na tela inicial do celular), sem precisar de loja de apps.
 
-## O que já tem (versão 0.1)
+## O que já tem (versão 0.4)
 
-- Cadastro de **clientes** (produtor/empresa, CPF/CNPJ, telefone com atalho para WhatsApp, município/UF).
-- **Propriedades** com área e localização da sede pelo GPS.
-- **Talhões** com área, cultura, safra e ponto GPS.
+- **Áreas da safra:** numa tela só o técnico cadastra o produtor, a propriedade (safra, cultura principal, área,
+  sede pelo GPS) e, se quiser, já divide em **talhões** (nome, hectares e cultura).
+- A visita acontece **na propriedade inteira** ou **num talhão**: atalhos "Visitar" em cada talhão e a pergunta
+  "Onde é a visita?" ao abrir uma visita nova.
+- Início com ações rápidas, clima da região, **cobertura da safra** (áreas visitadas no mês), próximas visitas e áreas.
+- Cadastro de **produtores** (CPF/CNPJ, telefone com atalho para WhatsApp, município/UF).
 - **Visitas** técnica, de relacionamento ou de negócio, com **check-in por GPS**, aviso se estiver a mais de 2 km
   da sede, estádio da cultura, observações, recomendações, produtos de interesse, valor estimado, próxima visita
   e **fotos** (comprimidas no aparelho).

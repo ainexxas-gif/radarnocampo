@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type Foto, type TipoVisita, type Visita } from '../db'
 import { BotaoConfirmar, Campo, Complemento, Escolha, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { texturaCultura } from '../texturas'
 import { comprimirImagem, distanciaKm, num, pegarGps, TIPOS_VISITA, txt, type Posicao } from '../util'
 
 function agoraLocal() {
@@ -24,7 +25,7 @@ export default function VisitaForm() {
   const [f, setF] = useState({
     cliente_id: qs.get('cliente') ?? '',
     propriedade_id: qs.get('propriedade') ?? '',
-    talhao_id: '',
+    talhao_id: qs.get('talhao') ?? '',
     tipo: 'tecnica' as TipoVisita,
     data_hora: agoraLocal(),
     estadio: '',
@@ -41,9 +42,32 @@ export default function VisitaForm() {
   const [erro, setErro] = useState('')
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
 
-  const clientes = useLiveQuery(async () => ativos(await db.clientes.orderBy('nome').toArray()), [])
-  const props = useLiveQuery(async () => (f.cliente_id ? ativos(await db.propriedades.where('cliente_id').equals(f.cliente_id).toArray()) : []), [f.cliente_id])
-  const talhoes = useLiveQuery(async () => (f.propriedade_id ? ativos(await db.talhoes.where('propriedade_id').equals(f.propriedade_id).toArray()) : []), [f.propriedade_id])
+  const [busca, setBusca] = useState('')
+  const base = useLiveQuery(async () => {
+    const clientes = ativos(await db.clientes.orderBy('nome').toArray())
+    const props = ativos(await db.propriedades.toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    const talhoes = ativos(await db.talhoes.toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }))
+    return { clientes, props, talhoes }
+  }, [])
+  const clientes = base?.clientes
+  const props = base?.props
+  const talhoes = base?.talhoes.filter((t) => t.propriedade_id === f.propriedade_id)
+
+  // Veio de um talhão ou de uma propriedade: completa propriedade e produtor
+  useEffect(() => {
+    if (id || !base) return
+    setF((s) => {
+      let { propriedade_id, cliente_id } = s
+      if (s.talhao_id && !propriedade_id) propriedade_id = base.talhoes.find((t) => t.id === s.talhao_id)?.propriedade_id ?? ''
+      if (propriedade_id && !cliente_id) cliente_id = base.props.find((p) => p.id === propriedade_id)?.cliente_id ?? ''
+      return propriedade_id === s.propriedade_id && cliente_id === s.cliente_id ? s : { ...s, propriedade_id, cliente_id }
+    })
+  }, [base, id])
+
+  function escolherLocal(propId: string, talhaoId = '') {
+    const p = props?.find((x) => x.id === propId)
+    setF((s) => ({ ...s, propriedade_id: propId, talhao_id: talhaoId, cliente_id: p?.cliente_id ?? s.cliente_id }))
+  }
 
   useEffect(() => {
     if (!id) return
@@ -67,10 +91,6 @@ export default function VisitaForm() {
       if (v.checkin_lat != null && v.checkin_lng != null) setCheckin({ lat: v.checkin_lat, lng: v.checkin_lng, precisao: v.checkin_precisao_m ?? 0 })
     })
   }, [id])
-
-  useEffect(() => {
-    if (!id && props && props.length === 1 && !f.propriedade_id) setF((s) => ({ ...s, propriedade_id: props[0].id }))
-  }, [props, id, f.propriedade_id])
 
   useEffect(() => {
     if (!id) fazerCheckin()
@@ -156,13 +176,19 @@ export default function VisitaForm() {
     nav('/visitas', { replace: true })
   }
 
-  const titulo = cliente?.nome ?? (id ? 'Editar visita' : 'Nova visita')
+  const titulo = talhaoSel?.nome ?? propSel?.nome ?? cliente?.nome ?? (id ? 'Editar visita' : 'Nova visita')
   const sub = TIPOS_VISITA[f.tipo] === 'Técnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[f.tipo].toLowerCase()}`
-  const fecharPara = id ? `/visitas/${id}` : f.cliente_id && qs.get('cliente') ? `/clientes/${f.cliente_id}` : '/visitas'
+  const origem = qs.get('talhao') || qs.get('propriedade') ? `/propriedades/${f.propriedade_id}` : qs.get('cliente') ? `/clientes/${qs.get('cliente')}` : '/visitas'
+  const fecharPara = id ? `/visitas/${id}` : origem
+  const nomeCli = new Map((clientes ?? []).map((c) => [c.id, c.nome]))
+  const fb = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const opcoes = (props ?? []).filter(
+    (p) => !fb || `${p.nome} ${nomeCli.get(p.cliente_id) ?? ''} ${p.municipio ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(fb),
+  )
 
   if (etapa === 'resumo') {
     const linhas: [string, string | null | undefined][] = [
-      ['Cliente', cliente?.nome],
+      ['Produtor', cliente?.nome],
       ['Propriedade', propSel?.nome],
       ['Talhão', talhaoSel ? `${talhaoSel.nome}${talhaoSel.cultura ? ' · ' + talhaoSel.cultura : ''}` : propSel ? 'Propriedade inteira' : null],
       ['Data e hora', new Date(f.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })],
@@ -216,7 +242,7 @@ export default function VisitaForm() {
 
   return (
     <div className="tela">
-      <TopoBranco titulo={titulo} sub={cliente ? sub : 'Escolha o cliente para começar'} voltar={fecharPara} />
+      <TopoBranco titulo={titulo} sub={cliente ? `${sub} · ${cliente.nome}` : 'Escolha onde é a visita'} voltar={fecharPara} />
       <div className="miolo form pilha">
         <div className={'gps' + (checkin ? ' ok' : '')}>
           <span className="bola">
@@ -240,20 +266,80 @@ export default function VisitaForm() {
           ))}
         </div>
 
-        <Escolha
-          rotulo="Qual cliente?"
-          valor={f.cliente_id}
-          onChange={(v) => setF((s) => ({ ...s, cliente_id: v, propriedade_id: '', talhao_id: '' }))}
-          vazio="Selecionar"
-          opcoes={(clientes ?? []).map((c) => ({ valor: c.id, rotulo: c.nome }))}
-        />
-        {clientes && clientes.length === 0 && <p className="alerta">Cadastre um cliente primeiro na aba Clientes.</p>}
-        {f.cliente_id && (props?.length ?? 0) > 0 && (
-          <Escolha rotulo="Qual propriedade?" valor={f.propriedade_id} onChange={(v) => setF((s) => ({ ...s, propriedade_id: v, talhao_id: '' }))} vazio="Selecionar" opcoes={(props ?? []).map((p) => ({ valor: p.id, rotulo: p.nome }))} />
+        {propSel ? (
+          <div className="pilha" style={{ gap: 8 }}>
+            <div className="contexto">
+              <span className="th-tex" style={{ ['--tex' as string]: texturaCultura(talhaoSel?.cultura ?? propSel.cultura) }} />
+              <div>
+                <small>{talhaoSel ? 'Visita no talhão' : 'Visita na propriedade'}</small>
+                <b>{talhaoSel ? `${talhaoSel.nome} · ${propSel.nome}` : propSel.nome}</b>
+                <small>
+                  {cliente?.nome}
+                  {propSel.safra && ` · safra ${propSel.safra}`}
+                </small>
+              </div>
+              <button type="button" className="botao peq vidro" onClick={() => setF((s) => ({ ...s, propriedade_id: '', talhao_id: '' }))}>
+                Trocar
+              </button>
+            </div>
+            {(talhoes?.length ?? 0) > 0 && (
+              <div className="talhoes-op solto">
+                <button type="button" className={!f.talhao_id ? 'on' : ''} onClick={() => set('talhao_id')('')}>
+                  Propriedade inteira
+                </button>
+                {talhoes!.map((t) => (
+                  <button type="button" key={t.id} className={f.talhao_id === t.id ? 'on' : ''} onClick={() => set('talhao_id')(t.id)}>
+                    {t.nome}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="pilha" style={{ gap: 8 }}>
+            <span className="rotulo-solto">Onde é a visita?</span>
+            {(props?.length ?? 0) > 4 && (
+              <label className="busca clara">
+                <Icone nome="busca" tam={18} />
+                <input placeholder="Buscar fazenda ou produtor" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              </label>
+            )}
+            {props && props.length === 0 && (
+              <p className="alerta">
+                Cadastre uma área primeiro. <a href="#/areas/nova">Cadastrar agora</a>
+              </p>
+            )}
+            {opcoes.slice(0, 8).map((p) => {
+              const ts = base!.talhoes.filter((t) => t.propriedade_id === p.id)
+              return (
+                <div className="local" key={p.id}>
+                  <button type="button" onClick={() => escolherLocal(p.id)}>
+                    <span className="th-tex" style={{ ['--tex' as string]: texturaCultura(p.cultura ?? ts[0]?.cultura ?? null) }} />
+                    <div>
+                      <b>{p.nome}</b>
+                      <small>
+                        {nomeCli.get(p.cliente_id)}
+                        {ts.length ? ` · ${ts.length} ${ts.length === 1 ? 'talhão' : 'talhões'}` : ' · propriedade inteira'}
+                      </small>
+                    </div>
+                    <Icone nome="seta" tam={18} />
+                  </button>
+                  {ts.length > 0 && (
+                    <div className="talhoes-op">
+                      {ts.map((t) => (
+                        <button type="button" key={t.id} onClick={() => escolherLocal(p.id, t.id)}>
+                          {t.nome}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         )}
-        {f.propriedade_id && (talhoes?.length ?? 0) > 0 && (
-          <Escolha rotulo="Qual talhão?" valor={f.talhao_id} onChange={set('talhao_id')} vazio="Propriedade inteira" opcoes={(talhoes ?? []).map((t) => ({ valor: t.id, rotulo: `${t.nome}${t.cultura ? ' · ' + t.cultura : ''}` }))} />
-        )}
+        {f.cliente_id && (
+          <>
         {f.tipo === 'tecnica' && (
           <Escolha rotulo="Estádio da cultura" valor={f.estadio} onChange={set('estadio')} vazio="Selecionar" opcoes={[...new Set([...ESTADIOS, ...(f.estadio ? [f.estadio] : [])])].map((e) => ({ valor: e, rotulo: e }))} />
         )}
@@ -296,6 +382,8 @@ export default function VisitaForm() {
 
         <Campo rotulo="Próxima visita" valor={f.proxima_visita} onChange={set('proxima_visita')} tipo="date" dica="Aparece no início e na agenda." />
         {erro && <p className="aviso erro">{erro}</p>}
+          </>
+        )}
         {id && <BotaoConfirmar rotulo="Excluir visita" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
       </div>
       <div className="rodape-fixo">

@@ -36,13 +36,13 @@ export default function Layout() {
               <span>
                 <Icone nome="calendario" tam={20} />
               </span>
-              Visitas
+              Agenda
             </NavLink>
-            <NavLink to="/clientes">
+            <NavLink to="/areas" className={({ isActive }) => (isActive || /^\/(propriedades|talhoes|clientes)/.test(pathname) ? 'active' : '')}>
               <span>
-                <Icone nome="clientes" tam={20} />
+                <Icone nome="fazenda" tam={20} />
               </span>
-              Clientes
+              Áreas
             </NavLink>
             <NavLink to="/config">
               <span>

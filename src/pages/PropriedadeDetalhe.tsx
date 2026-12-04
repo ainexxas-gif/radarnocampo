@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir } from '../db'
-import { BotaoConfirmar, Pendente, Vazio } from '../components/ui'
+import { BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { texturaCultura } from '../texturas'
 
@@ -12,8 +12,8 @@ export default function PropriedadeDetalhe() {
     const p = await db.propriedades.get(id!)
     const cliente = p ? await db.clientes.get(p.cliente_id) : undefined
     const talhoes = ativos(await db.talhoes.where('propriedade_id').equals(id!).toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }))
-    const nVisitas = (await db.visitas.where('propriedade_id').equals(id!).toArray()).filter((v) => !v.deleted_at).length
-    return { p, cliente, talhoes, nVisitas }
+    const visitas = ativos(await db.visitas.where('propriedade_id').equals(id!).toArray()).sort((a, b) => b.data_hora.localeCompare(a.data_hora))
+    return { p, cliente, talhoes, visitas, nVisitas: visitas.length }
   }, [id])
   if (!d) return null
   const p = d.p
@@ -30,7 +30,7 @@ export default function PropriedadeDetalhe() {
       <header className="ceu" style={{ paddingBottom: 44 }}>
         <div className="miolo">
           <div className="mes-linha">
-            <Link to={`/clientes/${p.cliente_id}`} className="btn-redondo" aria-label="Voltar">
+            <Link to="/areas" className="btn-redondo" aria-label="Voltar">
               <Icone nome="voltar" tam={20} />
             </Link>
             <div />
@@ -45,14 +45,18 @@ export default function PropriedadeDetalhe() {
             <div style={{ minWidth: 0 }}>
               <h1>{p.nome}</h1>
               <p>
-                {d.cliente?.nome}
+                <Link to={`/clientes/${p.cliente_id}`} style={{ color: 'inherit' }}>{d.cliente?.nome}</Link>
                 {(p.municipio || p.uf) && ` · ${[p.municipio, p.uf].filter(Boolean).join(' - ')}`}
               </p>
+              <div className="cv-chips" style={{ marginTop: 6 }}>
+                {p.safra && <span className="chip sinal">Safra {p.safra}</span>}
+                {p.cultura && <span className="chip vidro">{p.cultura}</span>}
+              </div>
             </div>
           </div>
           <div className="acoes-ceu">
-            <Link to={`/visitas/nova?cliente=${p.cliente_id}&propriedade=${p.id}`} className="botao medio verde">
-              <Icone nome="calmais" tam={18} /> Nova visita
+            <Link to={`/visitas/nova?propriedade=${p.id}`} className="botao medio sinal">
+              <Icone nome="calmais" tam={18} /> {d.talhoes.length ? 'Visitar propriedade' : 'Registrar visita'}
             </Link>
             {p.lat != null && p.lng != null && (
               <a className="botao medio vidro" href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noreferrer">
@@ -100,30 +104,56 @@ export default function PropriedadeDetalhe() {
           </Link>
         </div>
         {d.talhoes.length === 0 ? (
-          <Vazio>Cadastre os talhões para registrar visitas e recomendações por área.</Vazio>
+          <Vazio>
+            Sem talhões: as visitas ficam na propriedade inteira. Se quiser acompanhar por área, divida em talhões.
+            <Link to={`/propriedades/${p.id}/editar`} className="botao medio claro">
+              <Icone nome="talhao" tam={18} /> Dividir em talhões
+            </Link>
+          </Vazio>
         ) : (
           <div className="pilha">
-            {d.talhoes.map((t) => (
-              <Link key={t.id} to={`/talhoes/${t.id}/editar`} className="talhao" style={{ ['--tex' as string]: texturaCultura(t.cultura), minHeight: 0 }}>
-                <div className="vidro">
-                  <b>{t.nome}</b>
-                  <div className="cv-chips">
-                    {t.cultura && <span className="chip azul-claro">{t.cultura}</span>}
-                    {t.safra && <span className="cv-linha">Safra {t.safra}</span>}
-                    <Pendente sync={t._sync} />
+            {d.talhoes.map((t) => {
+              const ult = d.visitas.find((v) => v.talhao_id === t.id)
+              return (
+                <div key={t.id} className="th" style={{ ['--tex' as string]: texturaCultura(t.cultura ?? p.cultura) }}>
+                  <span className="th-tex" />
+                  <div>
+                    <b>{t.nome}</b>
+                    <small className="num">
+                      {[t.area_ha ? `${t.area_ha.toLocaleString('pt-BR')} ha` : null, t.cultura].filter(Boolean).join(' · ') || 'Sem área e cultura'}
+                    </small>
+                    <small>{ult ? `Última visita ${new Date(ult.data_hora).toLocaleDateString('pt-BR')}` : 'Ainda sem visita'}</small>
                   </div>
-                  <span className="cv-linha num">
-                    <Icone nome="regua" tam={13} /> <span>{t.area_ha ? `${t.area_ha.toLocaleString('pt-BR')} ha` : 'Área a medir'}</span>
-                  </span>
+                  <Link to={`/talhoes/${t.id}/editar`} className="editar" aria-label={`Editar ${t.nome}`}>
+                    <Icone nome="editar" tam={16} />
+                  </Link>
+                  <Link to={`/visitas/nova?talhao=${t.id}`} className="botao peq">
+                    Visitar
+                  </Link>
                 </div>
-              </Link>
+              )
+            })}
+          </div>
+        )}
+        <div className="secao">
+          <div>
+            <h2>Histórico</h2>
+            <small>{d.nVisitas ? `${d.nVisitas} ${d.nVisitas === 1 ? 'visita' : 'visitas'}` : 'Nenhuma visita ainda'}</small>
+          </div>
+        </div>
+        {d.visitas.length === 0 ? (
+          <Vazio>As visitas registradas nesta área aparecem aqui.</Vazio>
+        ) : (
+          <div className="pilha">
+            {d.visitas.slice(0, 20).map((v) => (
+              <CartaoVisita key={v.id} v={v} nome={d.talhoes.find((t) => t.id === v.talhao_id)?.nome ?? 'Propriedade inteira'} />
             ))}
           </div>
         )}
         <div style={{ marginTop: 24 }}>
           <BotaoConfirmar rotulo="Excluir propriedade" confirmar="Toque de novo para excluir" onConfirmar={async () => {
             await excluir('propriedades', p.id)
-            nav(`/clientes/${p.cliente_id}`, { replace: true })
+            nav('/areas', { replace: true })
           }} />
         </div>
       </div>

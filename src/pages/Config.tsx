@@ -249,8 +249,8 @@ export default function Config() {
                 </div>
                 <div className="banner">
                   <div>
-                    <b>Sua carteira no mês</b>
-                    <small>31 de 40 clientes visitados</small>
+                    <b>Cobertura da safra</b>
+                    <small>31 de 40 áreas visitadas</small>
                   </div>
                   <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
                 </div>
@@ -288,7 +288,7 @@ export default function Config() {
             <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
             <div>
               <b>Carteira</b>
-              <small>clientes visitados no mês</small>
+              <small>áreas visitadas no mês</small>
             </div>
           </div>
           <div className="flutua" style={{ bottom: 70, right: '0%', animationDelay: '-4s', display: 'block' }}>

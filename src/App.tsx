@@ -11,6 +11,7 @@ import Visitas from './pages/Visitas'
 import VisitaForm from './pages/VisitaForm'
 import VisitaDetalhe from './pages/VisitaDetalhe'
 import Config from './pages/Config'
+import Areas from './pages/Areas'
 
 export default function App() {
   return (
@@ -18,6 +19,8 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Inicio />} />
+          <Route path="areas" element={<Areas />} />
+          <Route path="areas/nova" element={<PropriedadeForm />} />
           <Route path="clientes" element={<Clientes />} />
           <Route path="clientes/novo" element={<ClienteForm />} />
           <Route path="clientes/:id" element={<ClienteDetalhe />} />

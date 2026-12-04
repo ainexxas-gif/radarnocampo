@@ -27,6 +27,10 @@ export interface Propriedade extends Base {
   municipio: string | null
   uf: string | null
   area_total_ha: number | null
+  /** Safra em que a propriedade está sendo acompanhada, ex.: 2026/27 */
+  safra: string | null
+  /** Cultura principal da safra (usada quando não há talhões) */
+  cultura: string | null
   lat: number | null
   lng: number | null
   observacoes: string | null

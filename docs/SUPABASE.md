@@ -32,6 +32,13 @@ Para conferir: clique em **Table Editor** no menu. Devem aparecer as tabelas `cl
 > Sempre que eu entregar um arquivo novo nessa pasta (`0002_...sql`, `0003_...sql`), é só repetir este passo com ele,
 > **na ordem dos números**.
 
+Arquivos até agora (rode os que ainda não rodou, em ordem; rodar de novo não estraga nada):
+
+| Arquivo | O que faz |
+|---|---|
+| `0001_cadastro_e_visitas.sql` | Cria as tabelas, as regras de segurança e o local das fotos |
+| `0002_safra_na_propriedade.sql` | Guarda a **safra** e a **cultura principal** em cada propriedade (versão 0.4) |
+
 ## 3. Ajustar o login por e-mail
 
 1. Menu da esquerda: **Authentication** → **Sign In / Providers** (ou *Providers*).
