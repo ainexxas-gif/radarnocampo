@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
-import { Avatar, Pendente, Vazio } from '../components/ui'
+import { Avatar, Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -29,7 +29,7 @@ export default function Clientes() {
     })
     return { clientes, nProps, ultima }
   }, [])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const limite = Date.now() - 30 * 864e5
   const esquecido = (id: string) => !d.ultima.has(id) || new Date(d.ultima.get(id)!).getTime() < limite
   const nEsq = d.clientes.filter((c) => esquecido(c.id)).length

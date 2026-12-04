@@ -485,3 +485,26 @@ export function CartaoInstalar() {
     </div>
   )
 }
+
+/** Tela carregando: blocos cinza pulsando no formato da página (no lugar da tela em branco). */
+export function Esqueleto({ cartoes = 4 }: { cartoes?: number }) {
+  return (
+    <div className="esqueleto" aria-busy="true" aria-label="Carregando">
+      <div className="esq-topo">
+        <div className="miolo">
+          <i className="esq-linha curta" />
+          <i className="esq-linha titulo" />
+        </div>
+      </div>
+      <div className="miolo esq-lista">
+        {Array.from({ length: cartoes }, (_, n) => (
+          <div key={n} className="esq-cartao">
+            <i className="esq-linha media" />
+            <i className="esq-linha" />
+            <i className="esq-linha curta" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -6,7 +6,7 @@ import { definirModoOffline, useModoOffline } from '../offline'
 import { modelo } from '../relatorios'
 import type { Rascunho } from '../rascunho'
 import { fmtHora, hojeLocal } from '../util'
-import { CartaoVisita, ChipTipo, Pendente, PontoSync, useEstadoSync } from '../components/ui'
+import { CartaoVisita, ChipTipo, Pendente, PontoSync, useEstadoSync, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { BotaoTema, CartaoInstalar } from '../components/ui'
 import { descreverTempo, useClima } from '../clima'
@@ -107,7 +107,7 @@ export default function Inicio() {
       .sort((a, b) => (b.ult ?? '').localeCompare(a.ult ?? ''))
     return { clientes, props, areas, visitas, nomes, propPorId, talPorId, visitadasMes: visitadasMes.size, esquecidas, proximas, ultimas }
   }, [hoje])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const pct = d.props.length ? Math.round((d.visitadasMes / d.props.length) * 100) : 0
   const ondeFoi = (v: { propriedade_id: string | null; talhao_id: string | null; cliente_id: string }) => {
     const p = v.propriedade_id ? d.propPorId.get(v.propriedade_id) : undefined

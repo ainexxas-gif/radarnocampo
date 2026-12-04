@@ -4,7 +4,7 @@ import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, ehAgendada, type Visita } from '../db'
 import { excluirComDesfazer } from '../avisos'
-import { Avatar, BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio } from '../components/ui'
+import { Avatar, BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 export default function ClienteDetalhe() {
@@ -19,7 +19,7 @@ export default function ClienteDetalhe() {
     const visitas = ativos(await db.visitas.where('cliente_id').equals(id!).toArray()).sort((a, b) => b.data_hora.localeCompare(a.data_hora))
     return { cliente, props, talhoes, visitas }
   }, [id])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const c = d.cliente
   if (!c || c.deleted_at)
     return (

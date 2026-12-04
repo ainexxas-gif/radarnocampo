@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, type CategoriaProduto } from '../db'
 import { Icone } from '../components/Icone'
-import { Vazio } from '../components/ui'
+import { Vazio, Esqueleto } from '../components/ui'
 import { CATEGORIAS, nomeCategoria } from '../produtos'
 import { fmt } from '../solo'
+import { excelRecomendacoes } from '../exportar'
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -23,7 +24,7 @@ export default function Agronomica() {
     const talhoes = new Map((await db.talhoes.toArray()).map((t) => [t.id, t.nome]))
     return { produtos, recs, props, talhoes }
   }, [])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const q = semAcento(busca.trim())
   const lista = d.produtos.filter((p) => p.categoria === cat && (!q || semAcento([p.nome, p.ativo, p.fornecedor].join(' ')).includes(q)))
   const conta = (c: string) => d.produtos.filter((p) => p.categoria === c).length
@@ -77,6 +78,11 @@ export default function Agronomica() {
               <h2>Recomendações salvas</h2>
               <small>{d.recs.length ? 'Toque para abrir, editar ou gerar o PDF' : 'Nenhuma ainda'}</small>
             </div>
+            {d.recs.length > 0 && (
+              <button type="button" className="botao peq claro" onClick={() => excelRecomendacoes()}>
+                <Icone nome="baixar" tam={16} /> Baixar Excel
+              </button>
+            )}
           </div>
           {d.recs.length === 0 ? (
             <Vazio>As recomendações que você fizer aparecem aqui e também na página da área.</Vazio>

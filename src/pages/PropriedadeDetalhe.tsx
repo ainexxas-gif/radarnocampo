@@ -3,7 +3,7 @@ import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
 import { excluirComDesfazer } from '../avisos'
-import { BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio } from '../components/ui'
+import { BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
 import { texturaCultura } from '../texturas'
@@ -20,7 +20,7 @@ export default function PropriedadeDetalhe() {
     const analises = ativos(await db.analises_solo.where('propriedade_id').equals(id!).toArray()).sort((a, b) => (b.data_coleta ?? '').localeCompare(a.data_coleta ?? ''))
     return { p, cliente, talhoes, visitas, nVisitas: visitas.length, analises }
   }, [id])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const p = d.p
   if (!p || p.deleted_at)
     return (

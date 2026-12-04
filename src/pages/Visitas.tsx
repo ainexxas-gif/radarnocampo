@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, ehAgendada } from '../db'
 import { hojeLocal } from '../util'
-import { CartaoVisita } from '../components/ui'
+import { CartaoVisita, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { excelVisitas } from '../exportar'
 
 const SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const iso = (a: number, m: number, d: number) => `${a}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -41,7 +42,7 @@ export default function Visitas() {
     faixa.current?.querySelector('.sel')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [sel, aberto])
 
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const ultimo = new Date(ano, mes + 1, 0).getDate()
   const nomeMes = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())
   const mudaMes = (delta: number) => {
@@ -99,6 +100,9 @@ export default function Visitas() {
                 Hoje
               </button>
             )}
+            <button className="btn-redondo" onClick={() => excelVisitas()} aria-label="Baixar Excel da agenda" title="Baixar Excel da agenda">
+              <Icone nome="baixar" tam={20} />
+            </button>
             <button className="btn-redondo" onClick={() => setBuscando(!buscando)} aria-label="Buscar visita">
               <Icone nome={buscando ? 'fechar' : 'busca'} tam={20} />
             </button>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db } from '../db'
-import { Pendente, Vazio } from '../components/ui'
+import { Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { texturaCultura } from '../texturas'
 
@@ -29,7 +29,7 @@ export default function Areas() {
     })
     return { props, talhoes, clientes, ultima }
   }, [])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const nomes = new Map(d.clientes.map((c) => [c.id, c.nome]))
   const f = sem(busca)
   const props = d.props

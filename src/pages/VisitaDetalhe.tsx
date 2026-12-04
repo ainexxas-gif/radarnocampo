@@ -6,7 +6,7 @@ import type { Rascunho } from '../rascunho'
 import { gerarPdfVisita } from '../pdf'
 import { BotaoPdf } from '../components/BotaoPdf'
 import { supabase } from '../supabase'
-import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
+import { ChipTipo, Pendente, TopoBranco, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
 import { useFecharNoVoltar } from '../avisos'
@@ -300,7 +300,7 @@ export default function VisitaDetalhe() {
     ])
     return { v, cliente, prop, talhao, fotos: ativos(fotos) }
   }, [id])
-  if (!d) return null
+  if (!d) return <Esqueleto />
   const v = d.v
   if (!v || v.deleted_at)
     return (
