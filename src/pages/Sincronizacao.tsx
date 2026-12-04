@@ -46,7 +46,7 @@ export default function Sincronizacao() {
             <Icone nome="sync" tam={18} /> {st.rodando ? 'Sincronizando…' : navigator.onLine ? 'Sincronizar agora' : 'Sem sinal agora'}
           </button>
         )}
-        {st.erro && <p className="aviso erro">Último erro: {st.erro}</p>}
+        {st.erro && <p className="aviso">{st.erro}</p>}
         {d && d.length === 0 ? (
           <Vazio>Tudo enviado. Nada pendente neste aparelho.</Vazio>
         ) : (

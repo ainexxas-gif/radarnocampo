@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: './',
+  // demonstração em arquivo único: tudo num só JS (inclusive o gerador de PDF)
+  build: process.env.VITE_DEMO === '1' ? { rollupOptions: { output: { inlineDynamicImports: true } } } : {},
   define: { __VERSAO__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
   plugins: [
     react(),

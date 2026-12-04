@@ -52,29 +52,61 @@ async function garantirOrg(): Promise<string | null> {
   return org ?? null
 }
 
-async function enviarFotos(org: string) {
+/**
+ * Fotos antigas guardavam um Blob no IndexedDB. No iPhone o Safari não consegue regravar
+ * esses registros ("Error preparing Blob/File data"), o que travava a sincronização.
+ * Aqui cada uma vira bytes (ou, se o Safari já perdeu o arquivo, deixa de ter imagem local).
+ */
+let fotosMigradas = false
+async function migrarFotosAntigas() {
+  if (fotosMigradas) return
+  const antigas = await db.fotos.filter((f) => !!f.blob && !f.dados).toArray()
+  for (const f of antigas) {
+    let dados: ArrayBuffer | undefined
+    try {
+      dados = await f.blob!.arrayBuffer()
+    } catch {
+      dados = undefined
+    }
+    const { blob, ...resto } = f
+    void blob
+    const novo = { ...resto, ...(dados ? { dados } : {}) }
+    // foto sem imagem e sem cópia na nuvem: não há o que enviar, some da fila
+    if (!dados && !f.caminho && f._sync === 1) Object.assign(novo, { deleted_at: new Date().toISOString() })
+    await db.fotos.put(novo)
+  }
+  fotosMigradas = true
+}
+
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Envia as fotos uma a uma; se uma falhar (sinal fraco), as outras seguem e ela tenta de novo depois. */
+async function enviarFotos(org: string): Promise<number> {
   const sb = supabase()!
   const pendentes = await db.fotos.where('_sync').equals(1).toArray()
+  let falhas = 0
   for (const f of pendentes) {
+    if (f.caminho || f.deleted_at) continue
     const arquivo = fotoBlob(f)
-    if (arquivo && !f.caminho && !f.deleted_at) {
-      const caminho = `${org}/${f.visita_id}/${f.id}.jpg`
-      let bytes: ArrayBuffer
+    if (!arquivo) continue
+    const caminho = `${org}/${f.visita_id}/${f.id}.jpg`
+    let ok = false
+    for (let tentativa = 0; tentativa < 3 && !ok; tentativa++) {
+      if (tentativa) await espera(1500 * tentativa)
       try {
-        bytes = await arquivo.arrayBuffer()
+        const { error } = await sb.storage.from('fotos').upload(caminho, new Blob([await arquivo.arrayBuffer()], { type: 'image/jpeg' }), {
+          contentType: 'image/jpeg',
+          upsert: true,
+        })
+        ok = !error
       } catch {
-        // Foto antiga que o Safari do iPhone perdeu: não dá para recuperar, então não trava a sincronização
-        await db.fotos.update(f.id, { deleted_at: new Date().toISOString(), blob: undefined })
-        continue
+        ok = false
       }
-      const { error } = await sb.storage.from('fotos').upload(caminho, new Blob([bytes], { type: 'image/jpeg' }), {
-        contentType: 'image/jpeg',
-        upsert: true,
-      })
-      if (error) throw new Error('Falha ao enviar foto: ' + error.message)
-      await db.fotos.update(f.id, { caminho })
     }
+    if (ok) await db.fotos.update(f.id, { caminho })
+    else falhas++
   }
+  return falhas
 }
 
 async function enviar(tabela: NomeTabela) {
@@ -117,7 +149,9 @@ async function receber(tabela: NomeTabela) {
       for (const r of data) {
         const local = await db.table(tabela).get(r.id)
         if (local?._sync === 1) continue // edição local ainda não enviada vence
-        await db.table(tabela).put({ ...local, ...r, _sync: 0 })
+        const base = local ? { ...local } : {}
+        delete (base as { blob?: unknown }).blob
+        await db.table(tabela).put({ ...base, ...r, _sync: 0 })
       }
     })
     maior = data[data.length - 1].updated_at
@@ -138,13 +172,35 @@ export async function sincronizar(): Promise<void> {
       setEstado({ rodando: false })
       return
     }
-    await enviarFotos(org)
+    await migrarFotosAntigas()
+    const falhasFotos = await enviarFotos(org)
     for (const t of TABELAS) await enviar(t)
     for (const t of TABELAS) await receber(t)
+    if (falhasFotos) throw new Error('fotos: Load failed')
+    tentativas = 0
     setEstado({ rodando: false, ultimoSync: new Date().toISOString() })
   } catch (e) {
-    setEstado({ rodando: false, erro: e instanceof Error ? e.message : String(e) })
+    const tecnico = e instanceof Error ? e.message : String(e)
+    console.warn('sincronização:', tecnico)
+    setEstado({ rodando: false, erro: mensagemAmigavel(tecnico) })
+    tentarDeNovo()
   }
+}
+
+/** Nova tentativa sozinha, cada vez esperando um pouco mais (15 s, 30 s, 1 min… até 5 min). */
+let tentativas = 0
+let retry: ReturnType<typeof setTimeout> | undefined
+function tentarDeNovo() {
+  clearTimeout(retry)
+  const ms = Math.min(15_000 * 2 ** tentativas, 300_000)
+  tentativas++
+  retry = setTimeout(sincronizar, ms)
+}
+
+function mensagemAmigavel(m: string) {
+  if (/load failed|failed to fetch|network|fetch|timeout|abort/i.test(m)) return 'O sinal caiu no meio do envio. O app tenta de novo sozinho em instantes, nada se perde.'
+  if (/jwt|token|auth|401|403/i.test(m)) return 'Sua sessão expirou. Entre de novo na Conta para continuar enviando.'
+  return 'Algo não foi enviado ainda. O app tenta de novo sozinho, nada se perde.'
 }
 
 export async function contarPendentes(): Promise<number> {
@@ -160,7 +216,13 @@ registrarAgendadorSync(() => {
 })
 
 export function iniciarSyncAutomatico() {
-  window.addEventListener('online', () => sincronizar())
+  window.addEventListener('online', () => {
+    tentativas = 0
+    sincronizar()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sincronizar()
+  })
   // Ao desligar o modo offline, envia o que ficou guardado; ao ligar, para de renovar o login pela rede
   window.addEventListener('modo-offline', () => {
     const sb = supabase()

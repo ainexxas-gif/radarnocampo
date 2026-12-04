@@ -5,6 +5,21 @@ import App from './App.tsx'
 import { iniciarSyncAutomatico } from './sync'
 import { aplicarTema, temaSalvo } from './tema'
 import { supabase } from './supabase'
+import { registerSW } from 'virtual:pwa-register'
+
+// Versão nova publicada: o app se atualiza sozinho (sem precisar apagar e instalar de novo)
+if (location.protocol.startsWith('http')) {
+  const atualizar = registerSW({
+    immediate: true,
+    onRegisteredSW(_url, reg) {
+      if (!reg) return
+      const checar = () => navigator.onLine && reg.update().catch(() => {})
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checar())
+      setInterval(checar, 30 * 60_000)
+    },
+  })
+  void atualizar
+}
 
 aplicarTema(temaSalvo())
 
