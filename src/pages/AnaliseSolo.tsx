@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type AnaliseSolo as Analise, type CamadaSolo } from '../db'
 import { BotaoConfirmar, Campo, Complemento, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { BotaoPdf } from '../components/BotaoPdf'
+import { gerarPdfRecomendacao } from '../pdfRecomendacao'
 import { hojeLocal, txt } from '../util'
 import { CAMADAS, CAMPOS_SOLO, PADRAO_CALAGEM, calagemAlCaMg, calagemSaturacao, classeK, classeP, fmt, gessagem, indices, kCorretiva, lerFormula, manutencaoDe, numero, pCorretiva, pManutencao, type ParamCalagem } from '../solo'
 
@@ -47,6 +49,7 @@ export default function AnaliseSoloForm() {
   })
   const setA = (k: keyof typeof ad) => (v: string) => setAd((s) => ({ ...s, [k]: v }))
   const [salvando, setSalvando] = useState(false)
+  const idFixo = useRef(id ?? novoId())
 
   const base = useLiveQuery(async () => {
     const props = ativos(await db.propriedades.toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -143,11 +146,11 @@ export default function AnaliseSoloForm() {
 
   const setValor = (chave: string) => (v: string) => setTextos((s) => ({ ...s, [camada]: { ...s[camada], [chave]: v } }))
 
-  async function gravar() {
+  async function gravar(navegar = true) {
     if (!ok || salvando || !prop) return
-    setSalvando(true)
+    if (navegar) setSalvando(true)
     const aid = await salvar<Analise>('analises_solo', {
-      id: id ?? novoId(),
+      id: idFixo.current,
       cliente_id: prop.cliente_id,
       propriedade_id: prop.id,
       talhao_id: talhaoId || null,
@@ -201,7 +204,7 @@ export default function AnaliseSoloForm() {
             },
       observacoes: txt(obs),
     })
-    nav(`/propriedades/${prop.id}?analise=${aid}`, { replace: true })
+    if (navegar) nav(`/propriedades/${prop.id}?analise=${aid}`, { replace: true })
   }
 
   const total = (tha: number | null) => (tha != null && area ? `${fmt(tha * area, 1)} t na área (${fmt(area, 0)} ha)` : null)
@@ -415,6 +418,7 @@ export default function AnaliseSoloForm() {
         <p className="dica">Os valores padrão seguem a Embrapa Cerrado e você pode mudar qualquer um.</p>
 
         <Complemento titulo="Observação" sub="Opcional" valor={obs} onChange={setObs} placeholder="Ex.: amostra composta de 20 pontos" />
+        {ok && <BotaoPdf rotulo="Gerar PDF para o produtor" antes={() => gravar(false)} gerar={(ex) => gerarPdfRecomendacao(idFixo.current, ex)} />}
         {id && (
           <BotaoConfirmar
             rotulo="Excluir análise"

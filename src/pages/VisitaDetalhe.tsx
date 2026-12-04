@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, ehAgendada, fotoBlob, getMeta, type Cliente, type Foto, type Propriedade, type Talhao, type Visita } from '../db'
+import { ativos, db, ehAgendada, fotoBlob, type Cliente, type Foto, type Propriedade, type Talhao, type Visita } from '../db'
 import type { Rascunho } from '../rascunho'
-import { useAcesso } from '../acesso'
-import { entregarPdf, gerarPdfVisita, podeCompartilharArquivo, type PdfPronto } from '../pdf'
+import { gerarPdfVisita } from '../pdf'
+import { BotaoPdf } from '../components/BotaoPdf'
 import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
@@ -164,53 +164,6 @@ function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (
         )}
       </div>
     </div>
-  )
-}
-
-function BotaoPdf({ visitaId }: { visitaId: string }) {
-  const acesso = useAcesso()
-  const [estado, setEstado] = useState<'parado' | 'gerando' | 'erro'>('parado')
-  const [pdf, setPdf] = useState<PdfPronto | null>(null)
-  const compartilha = podeCompartilharArquivo()
-  async function gerar() {
-    setEstado('gerando')
-    try {
-      const consultor = (await getMeta<string>('nome_usuario')) ?? ''
-      setPdf(await gerarPdfVisita(visitaId, { consultor, empresa: acesso?.empresa }))
-      setEstado('parado')
-    } catch {
-      setEstado('erro')
-    }
-  }
-  if (pdf)
-    return (
-      <div className="pdf-pronto">
-        <div className="pdf-nome">
-          <span className="pdf-ico">PDF</span>
-          <div>
-            <b>{pdf.nome}</b>
-            <small>Pronto para mandar ao cliente</small>
-          </div>
-        </div>
-        <div className="linha">
-          {compartilha && (
-            <button type="button" className="botao sinal largo" onClick={() => entregarPdf(pdf, 'compartilhar')}>
-              <Icone nome="whats" tam={18} /> Enviar
-            </button>
-          )}
-          <button type="button" className={'botao largo ' + (compartilha ? 'claro' : 'sinal')} onClick={() => entregarPdf(pdf, 'baixar')}>
-            <Icone nome="baixo" tam={18} /> Baixar
-          </button>
-        </div>
-      </div>
-    )
-  return (
-    <>
-      <button type="button" className="botao largo" onClick={gerar} disabled={estado === 'gerando'}>
-        <Icone nome="relatorio" tam={20} /> {estado === 'gerando' ? 'Montando o PDF…' : 'Gerar PDF da visita'}
-      </button>
-      {estado === 'erro' && <p className="aviso erro">Não deu para gerar o PDF. Tente de novo.</p>}
-    </>
   )
 }
 
@@ -393,7 +346,7 @@ export default function VisitaDetalhe() {
             <GaleriaVisita fotos={d.fotos} local={d.talhao?.nome ?? d.prop?.nome} />
           </>
         )}
-        <BotaoPdf visitaId={v.id} />
+        <BotaoPdf rotulo="Gerar PDF da visita" gerar={(ex) => gerarPdfVisita(v.id, ex)} />
         <a className="botao whats largo" href={linkWhats} target="_blank" rel="noreferrer">
           <Icone nome="whats" tam={20} /> Enviar resumo por WhatsApp
         </a>

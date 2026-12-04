@@ -10,23 +10,23 @@ import { TIPOS_VISITA } from './util'
  * tabela do relatório, observações, fotos com data/hora/local e assinaturas.
  */
 
-const AZUL: [number, number, number] = [15, 45, 82]
-const VERDE: [number, number, number] = [22, 163, 138]
-const TEXTO: [number, number, number] = [16, 24, 40]
-const SUAVE: [number, number, number] = [102, 112, 133]
-const QUADRO: [number, number, number] = [240, 244, 250]
-const BORDA: [number, number, number] = [217, 226, 236]
+export const AZUL: [number, number, number] = [15, 45, 82]
+export const VERDE: [number, number, number] = [22, 163, 138]
+export const TEXTO: [number, number, number] = [16, 24, 40]
+export const SUAVE: [number, number, number] = [102, 112, 133]
+export const QUADRO: [number, number, number] = [240, 244, 250]
+export const BORDA: [number, number, number] = [217, 226, 236]
 
-const L = 210
-const A = 297
-const M = 14
-const UTIL = L - M * 2
-const FIM = A - 18
+export const L = 210
+export const A = 297
+export const M = 14
+export const UTIL = L - M * 2
+export const FIM = A - 18
 
 export type ExtrasPdf = { consultor?: string; empresa?: string | null }
 export type PdfPronto = { arquivo: File; nome: string }
 
-const dataBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
+export const dataBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
 const horaBr = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h') + 'm'
 
 /** Nome do arquivo: cliente + tipo de visita + data. */
@@ -362,7 +362,7 @@ export async function gerarPdfVisita(visitaId: string, extras: ExtrasPdf = {}): 
 }
 
 /** Marca do Radar no Campo no canto direito do cabeçalho (desenhada em vetor). */
-function marca(doc: jsPDF, direita: number, topo: number) {
+export function marca(doc: jsPDF, direita: number, topo: number) {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   const w = doc.getTextWidth('Radar no Campo')
