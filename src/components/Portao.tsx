@@ -29,6 +29,12 @@ export function Portao({ children }: { children: ReactNode }) {
   const [senha, setSenha] = useState('')
   const [comSenha, setComSenha] = useState(false)
   const [erroSenha, setErroSenha] = useState('')
+  const [demoEntrou, setDemoEntrou] = useState(() => !MODO_DEMO || sessionStorage.getItem('rnc.demo.entrou') === '1')
+  useEffect(() => {
+    const f = () => setDemoEntrou(true)
+    window.addEventListener('demo-entrou', f)
+    return () => window.removeEventListener('demo-entrou', f)
+  }, [])
 
   async function porSenha() {
     setErroSenha('')
@@ -52,7 +58,7 @@ export function Portao({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessao])
 
-  if (MODO_DEMO) return <>{children}</>
+  if (MODO_DEMO) return demoEntrou ? <>{children}</> : <Config />
   if (sessao === undefined) return <div className="splash"><Radar tam={64} /></div>
   if (!sessao) return <Config />
   if (!livre)

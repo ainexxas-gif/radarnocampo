@@ -6,9 +6,10 @@ import { ativarBiometria, biometriaAtiva, biometriaDisponivel, desativarBiometri
 import { configSupabase, salvarConfigSupabase, servidorFixo, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
 import { Campo, PontoSync } from '../components/ui'
-import { setMeta, getMeta } from '../db'
+import { setMeta } from '../db'
 import { aplicarTema, temaSalvo } from '../tema'
 import { Icone, Radar } from '../components/Icone'
+import { FundoLavoura } from '../components/FundoLavoura'
 import { fmtData } from '../util'
 
 export default function Config() {
@@ -17,8 +18,10 @@ export default function Config() {
   const [key, setKey] = useState(cfg.key)
   const [editandoCfg, setEditandoCfg] = useState(!cfg.url || !cfg.key)
   const [sessao, setSessao] = useState<Session | null>(null)
-  const [email, setEmail] = useState('')
-  const [senha, setSenha] = useState('')
+  const demo = import.meta.env.VITE_DEMO === '1'
+  const [email, setEmail] = useState(demo ? 'demo@radarnocampo.com.br' : '')
+  const [senha, setSenha] = useState(demo ? 'demonstracao' : '')
+  const [verSenha, setVerSenha] = useState(false)
   const [modo, setModo] = useState<'entrar' | 'esqueci'>('entrar')
   const [qs] = useSearchParams()
   const [msg, setMsg] = useState(qs.get('link') === 'expirado' ? 'Esse link expirou ou já foi usado. Use "Esqueci minha senha" para receber outro.' : '')
@@ -45,10 +48,6 @@ export default function Config() {
   const [st, setSt] = useState<EstadoSync | null>(null)
   const [, forcar] = useState(0)
   const [tema, setTema] = useState(temaSalvo())
-  const [nomeLocal, setNomeLocal] = useState('')
-  useEffect(() => {
-    getMeta<string>('nome_usuario').then((n) => setNomeLocal(n ?? ''))
-  }, [])
   const trocarTema = () => {
     const t = tema === 'dark' ? 'light' : 'dark'
     aplicarTema(t)
@@ -82,6 +81,12 @@ export default function Config() {
 
   async function autenticar(e: FormEvent) {
     e.preventDefault()
+    if (demo) {
+      // demonstração: qualquer e-mail entra, sem servidor
+      sessionStorage.setItem('rnc.demo.entrou', '1')
+      window.dispatchEvent(new Event('demo-entrou'))
+      return
+    }
     const sb = supabase()
     if (!sb) return
     setMsg('Aguarde…')
@@ -206,156 +211,154 @@ export default function Config() {
   }
 
   return (
-    <section className="palco">
-      <div className="palco-in">
-        <div>
-          <span className="eyebrow">App do consultor agronômico</span>
-          <div className="marca-g">
-            <Radar tam={60} />
-            <h1>Radar no Campo</h1>
-          </div>
-          <p className="lead">Da porteira ao relatório. Cada visita, cliente e talhão fica no seu bolso, funciona sem sinal e chega organizado no escritório.</p>
-          <div className="selos">
-            <span>
-              <Icone nome="semsinal" tam={15} /> Funciona sem sinal
+    <section className="entrada">
+      <FundoLavoura />
+      <div className="entrada-veu" />
+      <div className="entrada-radar longe" aria-hidden="true">
+        <i />
+      </div>
+      <button type="button" className="entrada-tema" onClick={trocarTema} aria-label={tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'} title={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}>
+        <Icone nome={tema === 'dark' ? 'sol' : 'lua'} tam={20} />
+      </button>
+
+      <div className="entrada-in">
+        <div className="entrada-col">
+          <div className="entrada-marca">
+            <span className="entrada-logo">
+              <span className="entrada-radar perto" aria-hidden="true">
+                <i />
+              </span>
+              <Radar tam={64} />
             </span>
-            <span>
-              <Icone nome="pin" tam={15} /> Check-in por GPS
-            </span>
-            <span>
-              <Icone nome="whats" tam={15} /> Relatório no WhatsApp
-            </span>
+            <div>
+              <span className="eyebrow">App do consultor agronômico</span>
+              <h1>Radar no Campo</h1>
+            </div>
           </div>
 
           {!sb || editandoCfg ? (
-            <form className="cartao-login" onSubmit={salvarCfg}>
-              <div>
-                <b style={{ fontSize: 17 }}>Conectar ao servidor</b>
-                <p className="dica" style={{ marginTop: 4 }}>
-                  Sem isso o app já funciona, mas os dados ficam só neste aparelho. Cole o Project URL e a chave pública (publishable ou anon) do seu Supabase.
-                </p>
-              </div>
+            <form className="entrada-form" onSubmit={salvarCfg}>
+              <b className="entrada-tit">Conectar ao servidor</b>
               {msg && <p className="aviso">{msg}</p>}
               <Campo rotulo="Project URL" valor={url} onChange={setUrl} placeholder="https://xxxx.supabase.co" />
               <Campo rotulo="Chave pública" valor={key} onChange={setKey} placeholder="sb_publishable_…" />
               <button className="botao largo" type="submit" disabled={!url || !key}>
                 Salvar conexão
               </button>
-              <label className="campo">
-                <span>Enquanto isso, como você quer ser chamado?</span>
-                <input value={nomeLocal} placeholder="Seu nome" onChange={(e) => setNomeLocal(e.target.value)} onBlur={() => setMeta('nome_usuario', nomeLocal.trim())} />
-              </label>
             </form>
           ) : (
-            <form className="cartao-login" onSubmit={autenticar}>
-              <div>
-                <b style={{ fontSize: 19 }}>{modo === 'entrar' ? 'Entrar' : 'Esqueci minha senha'}</b>
-                <p className="dica" style={{ marginTop: 4, textAlign: 'left' }}>
-                  {modo === 'entrar' ? 'Use o e-mail do convite que você recebeu.' : 'Mandamos um link para você criar uma senha nova.'}
-                </p>
-              </div>
-              {msg && <p className="aviso">{msg}</p>}
-              <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
-              {modo === 'entrar' && <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio />}
-              <button className="botao largo" type="submit">
+            <form className="entrada-form" onSubmit={autenticar}>
+              <b className="entrada-tit">{modo === 'entrar' ? 'Entrar' : 'Esqueci minha senha'}</b>
+              {modo === 'esqueci' && <p className="entrada-sub">Digite seu e-mail. Mandamos um link para criar uma senha nova.</p>}
+              {msg && <p className={'aviso' + (/incorret|inválid|Sem conexão|expirou/i.test(msg) ? ' erro' : '')}>{msg}</p>}
+              <label className="entrada-campo">
+                <Icone nome="email" tam={20} />
+                <input type="email" inputMode="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail" aria-label="E-mail" required />
+              </label>
+              {modo === 'entrar' && (
+                <label className="entrada-campo">
+                  <Icone nome="cadeado" tam={20} />
+                  <input type={verSenha ? 'text' : 'password'} autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Senha" aria-label="Senha" required />
+                  <button type="button" className="entrada-olho" onClick={() => setVerSenha(!verSenha)} aria-label={verSenha ? 'Esconder senha' : 'Mostrar senha'}>
+                    <Icone nome={verSenha ? 'olhofechado' : 'olho'} tam={20} />
+                  </button>
+                </label>
+              )}
+              <button className="botao largo sinal entrada-btn" type="submit">
                 {modo === 'entrar' ? 'Entrar' : 'Enviar link'}
               </button>
-              <button type="button" className="link-texto" onClick={() => { setModo(modo === 'entrar' ? 'esqueci' : 'entrar'); setMsg('') }}>
+              <button
+                type="button"
+                className="entrada-link"
+                onClick={() => {
+                  setModo(modo === 'entrar' ? 'esqueci' : 'entrar')
+                  setMsg('')
+                }}
+              >
                 {modo === 'entrar' ? 'Esqueci minha senha' : 'Voltar para entrar'}
               </button>
-              <p className="dica">O acesso é liberado por convite. Ainda não tem? Peça ao responsável da sua empresa ou ao Radar no Campo.</p>
               {!servidorFixo && (
-                <button type="button" className="botao peq branco" onClick={() => setEditandoCfg(true)} style={{ alignSelf: 'flex-start' }}>
+                <button type="button" className="entrada-link" onClick={() => setEditandoCfg(true)}>
                   Alterar servidor
                 </button>
               )}
             </form>
           )}
-          <div style={{ maxWidth: 470, marginTop: 12 }}>{temaBtn}</div>
         </div>
 
-        <div className="cena" aria-hidden="true">
-          <span className="pino" style={{ top: 30, left: '12%', zIndex: 2 }}>
-            <Icone nome="pin" tam={15} /> Rio Verde · GO
-          </span>
-          <div className="fone">
-            <div className="fone-tela">
-              <span className="fone-ilha" />
-              <div className="fone-ceu">
-                <b>Bom dia, {nomeLocal.split(' ')[0] || 'Rafael'}</b>
-                <small>● Tudo sincronizado</small>
-              </div>
-              <div className="fone-corpo">
-                <div className="clima" style={{ marginTop: 0, gap: 5 }}>
-                  <div className="cx clima-grande" style={{ gap: 0 }}>
-                    <small>Rio Verde - GO</small>
-                    <div className="temp" style={{ fontSize: 22 }}>
-                      <Icone nome="solnuvem" tam={18} />
-                      27º
-                    </div>
-                    <small>Parcialmente nublado</small>
-                  </div>
-                  <div className="clima-col" style={{ gap: 5 }}>
-                    <div className="cx">
-                      <small>Temp. máxima</small>
-                      <b>31º</b>
-                    </div>
-                    <div className="cx">
-                      <small>Temp. mínima</small>
-                      <b>19º</b>
-                    </div>
-                  </div>
+        <div className="entrada-cena" aria-hidden="true">
+          <div className="fone3d">
+            <div className="fone">
+              <div className="fone-tela">
+                <span className="fone-ilha" />
+                <div className="fone-ceu">
+                  <b>Bom dia, Rafael</b>
+                  <small>● Tudo sincronizado</small>
                 </div>
-                <div className="banner">
-                  <div>
-                    <b>Cobertura da safra</b>
-                    <small>31 de 40 áreas visitadas</small>
+                <div className="fone-corpo">
+                  <div className="clima" style={{ marginTop: 0, gap: 5 }}>
+                    <div className="cx clima-grande" style={{ gap: 0 }}>
+                      <small>Rio Verde - GO</small>
+                      <div className="temp" style={{ fontSize: 22 }}>
+                        <Icone nome="solnuvem" tam={18} />
+                        27º
+                      </div>
+                      <small>Parcialmente nublado</small>
+                    </div>
+                    <div className="clima-col" style={{ gap: 5 }}>
+                      <div className="cx">
+                        <small>Temp. máxima</small>
+                        <b>31º</b>
+                      </div>
+                      <div className="cx">
+                        <small>Temp. mínima</small>
+                        <b>19º</b>
+                      </div>
+                    </div>
                   </div>
-                  <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
-                </div>
-                <b style={{ fontSize: 12.5, margin: '4px 2px 0' }}>Próximas visitas</b>
-                <div className="cv">
-                  <div className="cv-titulo">Fazenda Boa Esperança</div>
-                  <div className="cv-chips">
-                    <span className="chip azul">Visita técnica</span>
-                    <span className="chip verde">Hoje</span>
+                  <div className="banner">
+                    <div>
+                      <b>Cobertura da safra</b>
+                      <small>31 de 40 áreas visitadas</small>
+                    </div>
+                    <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
                   </div>
-                  <div className="cv-linha" style={{ marginTop: 5 }}>
-                    <Icone nome="pin" tam={10} /> GO-174, km 30 · Rio Verde
+                  <b style={{ fontSize: 12.5, margin: '4px 2px 0' }}>Próximas visitas</b>
+                  <div className="cv">
+                    <div className="cv-titulo">Fazenda Boa Esperança</div>
+                    <div className="cv-chips">
+                      <span className="chip tipo">Visita técnica</span>
+                      <span className="chip verde">Hoje</span>
+                    </div>
+                    <div className="cv-linha" style={{ marginTop: 5 }}>
+                      <Icone nome="pin" tam={10} /> GO-174, km 30 · Rio Verde
+                    </div>
                   </div>
-                </div>
-                <div className="cv">
-                  <div className="cv-titulo">Agropecuária Serra Azul</div>
-                  <div className="cv-chips">
-                    <span className="chip verde">Negócio</span>
-                    <span className="chip neutro">Amanhã</span>
+                  <div className="cv">
+                    <div className="cv-titulo">Agropecuária Serra Azul</div>
+                    <div className="cv-chips">
+                      <span className="chip tipo">Negócio</span>
+                      <span className="chip neutro">Amanhã</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-          <div className="flutua" style={{ top: 70, right: '2%' }}>
+          <div className="flutua" style={{ top: '16%', right: '0%' }}>
             <span className="ok">
               <Icone nome="check" tam={16} />
             </span>
             <div>
               <b>Visita realizada</b>
-              <small>Fazenda Boa Esperança · 10:12</small>
+              <small>Check-out 10:12 · Rio Verde</small>
             </div>
           </div>
-          <div className="flutua" style={{ top: 250, left: '0%', animationDelay: '-2s' }}>
+          <div className="flutua" style={{ bottom: '14%', left: '2%', animationDelay: '-3s' }}>
             <span className="anel" style={{ ['--p' as string]: 78 }} data-v="78%" />
             <div>
-              <b>Carteira</b>
-              <small>áreas visitadas no mês</small>
-            </div>
-          </div>
-          <div className="flutua" style={{ bottom: 70, right: '0%', animationDelay: '-4s', display: 'block' }}>
-            <small>Visitas na semana</small>
-            <div className="barras">
-              {[22, 30, 26, 40, 34, 14, 8].map((h, i) => (
-                <i key={i} className={i === 3 ? 'v' : ''} style={{ height: h }} />
-              ))}
+              <b>Cobertura da safra</b>
+              <small>áreas visitadas</small>
             </div>
           </div>
         </div>
