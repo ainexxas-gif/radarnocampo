@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir, salvar, novoId, type Foto, type TipoVisita, type Visita, type CategoriaProduto } from '../db'
+import { ativos, db, salvar, novoId, type Foto, type TipoVisita, type Visita, type CategoriaProduto } from '../db'
+import { excluirComDesfazer, useFecharNoVoltar } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, Escolha, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { FormRelatorio } from '../components/FormRelatorio'
@@ -28,7 +30,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
   const id = executar ? undefined : params.id
   const agendadaId = executar ? params.id : undefined
   const [qs] = useSearchParams()
-  const nav = useNavigate()
+  const { concluir, voltar } = useVoltar()
   const [etapa, setEtapa] = useState<'form' | 'resumo'>('form')
   const [f, setF] = useState({
     cliente_id: qs.get('cliente') ?? '',
@@ -53,6 +55,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
   const [busca, setBusca] = useState('')
   const [retomado, setRetomado] = useState(false)
   const [sairAberto, setSairAberto] = useState(false)
+  useFecharNoVoltar(sairAberto, () => setSairAberto(false))
   const [pronto, setPronto] = useState(!!id)
   const visitaIdNova = useRef(agendadaId ?? novoId())
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
@@ -220,12 +223,15 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
 
   async function addFotos(arquivos: FileList | null) {
     if (!arquivos) return
-    let pos: { lat: number; lng: number } | null = checkin
+    // Foto só entra com o GPS ligado: cada uma sai carimbada com o local de onde foi tirada.
+    let pos: { lat: number; lng: number }
     try {
       pos = await pegarGps(10000)
     } catch {
-      /* usa a do check-in */
+      setErro('Ligue a localização (GPS) do celular para adicionar fotos. Cada foto sai carimbada com o local onde foi tirada.')
+      return
     }
+    setErro('')
     const agora = new Date()
     const novas: FotoNova[] = []
     for (const a of Array.from(arquivos)) {
@@ -309,25 +315,25 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
       })
     }
     if (!id) await apagarRascunho()
-    nav(`/visitas/${visitaId}`, { replace: true })
+    concluir(`/visitas/${visitaId}`)
   }
 
   async function descartar() {
     if (!id) await apagarRascunho()
-    nav(fecharPara, { replace: true })
+    voltar(fecharPara)
   }
 
   async function apagar() {
     if (!id) return
-    await excluir('visitas', id)
-    nav('/visitas', { replace: true })
+    await excluirComDesfazer('visitas', id, 'Visita excluída.')
+    concluir('/visitas')
   }
 
   const titulo = mod?.nome ?? talhaoSel?.nome ?? propSel?.nome ?? cliente?.nome ?? (id ? 'Editar visita' : 'Nova visita')
   const sub = f.tipo === 'tecnica' ? 'Visita técnica' : `Visita de ${TIPOS_VISITA[f.tipo].toLowerCase()}`
   const origem = agendadaId ? `/visitas/${agendadaId}` : qs.get('talhao') || qs.get('propriedade') ? `/propriedades/${f.propriedade_id}` : qs.get('cliente') ? `/clientes/${qs.get('cliente')}` : '/'
   const fecharPara = id ? `/visitas/${id}` : origem
-  const fechar = () => (id || !f.cliente_id ? nav(fecharPara) : setSairAberto(true))
+  const fechar = () => (id || !f.cliente_id ? voltar(fecharPara) : setSairAberto(true))
   const nomeCli = new Map((clientes ?? []).map((c) => [c.id, c.nome]))
   const fb = sem(busca)
   const opcoes = (props ?? []).filter((p) => !fb || sem(`${p.nome} ${nomeCli.get(p.cliente_id) ?? ''} ${p.municipio ?? ''}`).includes(fb))
@@ -374,7 +380,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
         </div>
         <div className="rodape-fixo">
           <div className="miolo">
-            <BotaoConfirmar rotulo="Descartar relatório" confirmar="Toque de novo para descartar" onConfirmar={descartar} />
+            <BotaoConfirmar rotulo="Descartar relatório" confirmar="Descartar" texto="Tudo o que você preencheu neste relatório será apagado e não dá para recuperar." onConfirmar={descartar} />
             <button type="button" className="botao largo" onClick={gravar} disabled={salvando}>
               {salvando ? 'Registrando check-out…' : 'Salvar relatório'}
             </button>
@@ -584,7 +590,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
           </>
         )}
         {erro && <p className="aviso erro">{erro}</p>}
-        {id && <BotaoConfirmar rotulo="Excluir visita" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
+        {id && <BotaoConfirmar rotulo="Excluir visita" onConfirmar={apagar} />}
       </div>
       <div className="rodape-fixo">
         <div className="miolo">
@@ -601,7 +607,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
             <b>Finalize depois</b>
             <p>O relatório fica guardado no aparelho e aparece no Início para você terminar. Só é possível manter um relatório pendente por vez.</p>
             <p>Se não for finalizado até o fim do dia seguinte, ele é apagado.</p>
-            <button type="button" className="botao largo" onClick={() => nav(fecharPara)}>
+            <button type="button" className="botao largo" onClick={() => voltar(fecharPara)}>
               Entendi
             </button>
             <button type="button" className="link-texto" onClick={() => setSairAberto(false)}>

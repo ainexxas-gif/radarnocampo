@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { db, excluir, novoId, salvar, type CategoriaProduto, type ProdutoCad } from '../db'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
+import { db, novoId, salvar, type CategoriaProduto, type ProdutoCad } from '../db'
+import { excluirComDesfazer } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { CATEGORIAS } from '../produtos'
@@ -10,7 +12,7 @@ import { txt } from '../util'
 export default function ProdutoForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const volta = qs.get('volta')
   const [f, setF] = useState({ categoria: (qs.get('categoria') as CategoriaProduto) || 'herbicida', nome: qs.get('nome') ?? '', ativo: '', fornecedor: '', dose_ha: '', observacoes: '' })
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
@@ -33,7 +35,7 @@ export default function ProdutoForm() {
       dose_ha: txt(f.dose_ha),
       observacoes: txt(f.observacoes),
     })
-    nav(voltar, { replace: true })
+    concluir(voltar)
   }
 
   return (
@@ -79,10 +81,9 @@ export default function ProdutoForm() {
         {id && (
           <BotaoConfirmar
             rotulo="Excluir produto"
-            confirmar="Toque de novo para excluir"
             onConfirmar={async () => {
-              await excluir('produtos', id)
-              nav(voltar, { replace: true })
+              await excluirComDesfazer('produtos', id, 'Produto excluído.')
+              concluir(voltar)
             }}
           />
         )}

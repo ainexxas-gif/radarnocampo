@@ -6,11 +6,16 @@ import { iniciarSyncAutomatico } from './sync'
 import { aplicarTema, temaSalvo } from './tema'
 import { supabase } from './supabase'
 import { registerSW } from 'virtual:pwa-register'
+import { avisarNovaVersao } from './atualizacao'
 
-// Versão nova publicada: o app se atualiza sozinho (sem precisar apagar e instalar de novo)
+// Versão nova publicada: aparece o aviso "Nova versão disponível · Atualizar".
+// Não recarrega sozinho para não interromper quem está preenchendo um relatório.
 if (location.protocol.startsWith('http')) {
   const atualizar = registerSW({
     immediate: true,
+    onNeedRefresh() {
+      avisarNovaVersao(() => atualizar(true))
+    },
     onRegisteredSW(_url, reg) {
       if (!reg) return
       const checar = () => navigator.onLine && reg.update().catch(() => {})

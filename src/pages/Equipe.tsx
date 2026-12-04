@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { chamarConvite, PAPEIS, useAcesso } from '../acesso'
-import { Avatar, BotaoConfirmar, Campo, Vazio } from '../components/ui'
+import { Avatar, BotaoConfirmar, LinkVoltar, Campo, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 type Membro = { user_id: string; nome: string | null; email: string | null; papel: string }
@@ -60,9 +59,9 @@ export default function Equipe() {
       <header className="ceu redondo">
         <div className="miolo">
           <div className="mes-linha">
-            <Link to="/config" className="btn-redondo" aria-label="Voltar">
+            <LinkVoltar para="/config" className="btn-redondo">
               <Icone nome="voltar" tam={20} />
-            </Link>
+            </LinkVoltar>
             <div />
           </div>
           <small className="mini num" style={{ marginTop: 10 }}>
@@ -123,7 +122,8 @@ export default function Equipe() {
                 <BotaoConfirmar
                   className="peq"
                   rotulo="Remover da equipe"
-                  confirmar="Toque de novo para remover"
+                  confirmar="Remover"
+                  texto="A pessoa perde o acesso aos dados da empresa. Para voltar, precisa de um novo convite."
                   onConfirmar={async () => {
                     await supabase()!.from('membros').delete().eq('org_id', org!).eq('user_id', m.user_id)
                     carregar()

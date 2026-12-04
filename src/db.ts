@@ -226,6 +226,11 @@ export async function excluir(tabela: NomeTabela, id: string) {
   agendarSync()
 }
 
+export async function restaurar(tabela: NomeTabela, id: string) {
+  await db.table(tabela).update(id, { deleted_at: null, updated_at: new Date().toISOString(), _sync: 1 })
+  agendarSync()
+}
+
 // Evita import circular: sync.ts registra a função aqui.
 let _agendar: () => void = () => {}
 export function registrarAgendadorSync(fn: () => void) {

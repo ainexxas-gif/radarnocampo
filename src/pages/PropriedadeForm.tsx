@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type Propriedade, type Talhao } from '../db'
 import { Avatar, Campo, Complemento, EscolhaUF, TopoBranco } from '../components/ui'
@@ -18,7 +19,7 @@ const novaLinha = (n: number, cultura: string): LinhaTalhao => ({ id: novoId(), 
 export default function PropriedadeForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [clienteId, setClienteId] = useState(qs.get('cliente') ?? '')
   const [produtor, setProdutor] = useState('')
   const [f, setF] = useState({ nome: '', municipio: '', uf: '', safra: safraAtual(), cultura: '', area_total_ha: '', lat: '', lng: '', observacoes: '' })
@@ -128,7 +129,7 @@ export default function PropriedadeForm() {
       }
     }
     for (const r of removidos) await excluir('talhoes', r)
-    nav(`/propriedades/${propId}`, { replace: true })
+    concluir(`/propriedades/${propId}`)
   }
 
   const voltar = id ? `/propriedades/${id}` : qs.get('cliente') ? `/clientes/${qs.get('cliente')}` : '/areas'

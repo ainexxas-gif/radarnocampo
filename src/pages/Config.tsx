@@ -5,7 +5,7 @@ import { useAcesso } from '../acesso'
 import { ativarBiometria, biometriaAtiva, biometriaDisponivel, desativarBiometria } from '../biometria'
 import { configSupabase, salvarConfigSupabase, servidorFixo, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
-import { Campo, PontoSync } from '../components/ui'
+import { Campo, Dialogo, PontoSync } from '../components/ui'
 import { setMeta } from '../db'
 import { aplicarTema, temaSalvo } from '../tema'
 import { Icone, Radar } from '../components/Icone'
@@ -105,14 +105,27 @@ export default function Config() {
     sincronizar()
   }
 
-  const [confirmaSair, setConfirmaSair] = useState(0)
-  async function sair() {
+  // Sair fica bloqueado enquanto houver registro não enviado: sair apaga os dados do aparelho.
+  const [pendSair, setPendSair] = useState(0)
+  const [enviando, setEnviando] = useState(false)
+  const [sairAberto, setSairAberto] = useState(false)
+  async function pedirSair() {
     const n = await contarPendentes()
-    if (n > 0 && !confirmaSair) {
-      setConfirmaSair(n)
-      return
+    setPendSair(n)
+    if (n === 0) setSairAberto(true)
+  }
+  async function enviarAgora() {
+    setEnviando(true)
+    try {
+      await sincronizar()
+    } finally {
+      setEnviando(false)
+      setPendSair(await contarPendentes())
     }
-    setConfirmaSair(0)
+  }
+  async function sair() {
+    setSairAberto(false)
+    if ((await contarPendentes()) > 0) return pedirSair()
     desativarBiometria()
     await supabase()?.auth.signOut()
     await limparDadosLocais()
@@ -189,14 +202,29 @@ export default function Config() {
               <i />
             </button>
           )}
-          {confirmaSair > 0 && (
-            <p className="alerta">
-              Há {confirmaSair} {confirmaSair === 1 ? 'registro ainda não enviado' : 'registros ainda não enviados'}. Se sair agora, eles serão perdidos. Toque em sair de novo para confirmar.
-            </p>
+          {pendSair > 0 && (
+            <div className="alerta">
+              <b>
+                {pendSair} {pendSair === 1 ? 'registro ainda não foi enviado' : 'registros ainda não foram enviados'}
+              </b>
+              <p>Para não perder nada, envie antes de sair. Precisa de internet.</p>
+              <button type="button" className="botao peq" onClick={enviarAgora} disabled={enviando} style={{ marginTop: 8 }}>
+                <Icone nome="sync" tam={16} /> {enviando ? 'Enviando…' : 'Enviar agora'}
+              </button>
+            </div>
           )}
-          <button className={'botao perigo largo' + (confirmaSair ? ' armado' : '')} onClick={sair} style={{ marginTop: 8 }}>
-            <Icone nome="sair" tam={18} /> {confirmaSair ? 'Sair mesmo assim' : 'Sair da conta'}
+          <button className="botao perigo largo" onClick={pedirSair} disabled={pendSair > 0} style={{ marginTop: 8 }}>
+            <Icone nome="sair" tam={18} /> Sair da conta
           </button>
+          <Dialogo
+            aberto={sairAberto}
+            titulo="Sair da conta?"
+            texto="Os dados deste aparelho serão apagados. Tudo já está salvo na nuvem e volta quando você entrar de novo."
+            confirmar="Sair"
+            perigo
+            onFechar={() => setSairAberto(false)}
+            onConfirmar={sair}
+          />
           <p className="dica" style={{ marginTop: 12 }}>
             Radar no Campo · versão {__VERSAO__}
           </p>

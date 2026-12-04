@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Icone } from './Icone'
 import { useModoOffline } from '../offline'
+import { useFecharNoVoltar } from '../avisos'
 
 type Ponto = { lat: number; lng: number; titulo?: string; sub?: string }
 
@@ -9,6 +10,7 @@ export function MapaPopup({ p, onFechar }: { p: Ponto; onFechar: () => void }) {
   const offline = useModoOffline()
   const semRede = offline || !navigator.onLine
   const [sat, setSat] = useState(true)
+  useFecharNoVoltar(true, onFechar)
   const coord = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`
   const embed = `https://maps.google.com/maps?q=${p.lat},${p.lng}&t=${sat ? 'k' : 'm'}&z=16&hl=pt-BR&output=embed`
   return (

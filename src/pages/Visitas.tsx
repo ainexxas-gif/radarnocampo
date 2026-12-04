@@ -13,7 +13,8 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 export default function Visitas() {
   const hoje = hojeLocal()
   const [sel, setSel] = useState(hoje)
-  const [aberto, setAberto] = useState(false)
+  // No computador a agenda já abre no calendário do mês
+  const [aberto, setAberto] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false)
   const [buscando, setBuscando] = useState(false)
   const [busca, setBusca] = useState('')
   const faixa = useRef<HTMLDivElement>(null)
@@ -93,6 +94,11 @@ export default function Visitas() {
                 </button>
               </>
             )}
+            {sel !== hoje && !buscando && (
+              <button className="botao peq branco hoje-btn" onClick={() => setSel(hoje)}>
+                Hoje
+              </button>
+            )}
             <button className="btn-redondo" onClick={() => setBuscando(!buscando)} aria-label="Buscar visita">
               <Icone nome={buscando ? 'fechar' : 'busca'} tam={20} />
             </button>
@@ -112,8 +118,9 @@ export default function Visitas() {
                   <span key={s}>{s}</span>
                 ))}
                 {grade.map((g) => (
-                  <button key={g.k} className={(g.fora ? 'fora ' : '') + (dias.has(g.k) ? 'tem ' : '') + (g.k === sel ? 'sel' : '')} onClick={() => setSel(g.k)}>
+                  <button key={g.k} className={(g.fora ? 'fora ' : '') + (dias.has(g.k) ? 'tem ' : '') + (g.k === hoje ? 'hoje ' : '') + (g.k === sel ? 'sel' : '')} onClick={() => setSel(g.k)} aria-label={`Dia ${g.n}${dias.has(g.k) ? `, ${dias.get(g.k)} visita(s)` : ''}`}>
                     <span>{g.n}</span>
+                    {dias.has(g.k) && <em className="cal-qtd num">{dias.get(g.k)}</em>}
                   </button>
                 ))}
               </div>

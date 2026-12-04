@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { chamarConvite, useAcesso } from '../acesso'
-import { BotaoConfirmar, Campo, Vazio } from '../components/ui'
+import { BotaoConfirmar, LinkVoltar, Campo, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 type Empresa = { id: string; nome: string; plano: string; limite_usuarios: number; ativo: boolean; created_at: string; membros: { email: string | null; papel: string }[] }
@@ -62,9 +61,9 @@ export default function Admin() {
       <header className="ceu redondo">
         <div className="miolo">
           <div className="mes-linha">
-            <Link to="/config" className="btn-redondo" aria-label="Voltar">
+            <LinkVoltar para="/config" className="btn-redondo">
               <Icone nome="voltar" tam={20} />
-            </Link>
+            </LinkVoltar>
             <div />
           </div>
           <small className="mini num" style={{ marginTop: 10 }}>
@@ -133,7 +132,7 @@ export default function Admin() {
             {e.plano !== 'interno' && (
               <div style={{ marginTop: 10 }}>
                 {e.ativo ? (
-                  <BotaoConfirmar rotulo="Suspender acesso" confirmar="Toque de novo para suspender" onConfirmar={() => mudarSituacao(e.id, false)} />
+                  <BotaoConfirmar rotulo="Suspender acesso" confirmar="Suspender" texto="A empresa deixa de entrar no app até você reativar." onConfirmar={() => mudarSituacao(e.id, false)} />
                 ) : (
                   <button className="botao largo claro" onClick={() => mudarSituacao(e.id, true)}>
                     Reativar acesso

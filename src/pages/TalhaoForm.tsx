@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { db, excluir, salvar, type Talhao } from '../db'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
+import { db, salvar, type Talhao } from '../db'
+import { excluirComDesfazer } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { CULTURAS, num, pegarGps, safraAtual, txt } from '../util'
@@ -9,7 +11,7 @@ import { CULTURAS, num, pegarGps, safraAtual, txt } from '../util'
 export default function TalhaoForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [propId, setPropId] = useState(qs.get('propriedade') ?? '')
   const [f, setF] = useState({ nome: '', area_ha: '', cultura: '', safra: safraAtual(), lat: '', lng: '', observacoes: '' })
   const [gpsMsg, setGpsMsg] = useState('')
@@ -56,13 +58,13 @@ export default function TalhaoForm() {
       lng: num(f.lng),
       observacoes: txt(f.observacoes),
     })
-    nav(`/propriedades/${propId}`, { replace: true })
+    concluir(`/propriedades/${propId}`)
   }
 
   async function apagar() {
     if (!id) return
-    await excluir('talhoes', id)
-    nav(`/propriedades/${propId}`, { replace: true })
+    await excluirComDesfazer('talhoes', id, 'Talhão excluído.')
+    concluir(`/propriedades/${propId}`)
   }
 
   return (
@@ -99,7 +101,7 @@ export default function TalhaoForm() {
         <p className="dica">Desenho do contorno no mapa e importação de KML chegam numa próxima versão.</p>
       </div>
       <Complemento titulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
-        {id && <BotaoConfirmar rotulo="Excluir talhão" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
+        {id && <BotaoConfirmar rotulo="Excluir talhão" onConfirmar={apagar} />}
       </div>
       <div className="rodape-fixo">
         <div className="miolo">

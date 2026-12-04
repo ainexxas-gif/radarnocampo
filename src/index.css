@@ -894,3 +894,56 @@ main.sem-abas { padding-bottom: 0; }
   .clima-grande { grid-row: auto; padding: 14px; }
   .topo-lista .busca { max-width: 620px; }
 }
+
+/* ---------- v0.16 · Confirmação, Desfazer, zoom de foto ---------- */
+.dialogo-fundo { align-items: center; padding: 16px; }
+.dialogo { border-radius: 22px; padding: 22px 20px 18px; max-width: 420px; text-align: center; align-items: center; animation: dialogo-entra .16s ease-out; }
+@keyframes dialogo-entra { from { transform: scale(.94); opacity: 0; } }
+.dialogo-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 99px; background: var(--vermelho-fundo); color: var(--vermelho); margin-bottom: 4px; }
+.dialogo-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 8px; }
+.botao.vermelho { background: var(--vermelho); color: #fff; }
+.avisos { position: fixed; z-index: 120; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+main.sem-abas ~ .avisos, .avisos:only-child { bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.aviso { pointer-events: auto; display: flex; align-items: center; gap: 14px; max-width: 460px; width: 100%; background: #0B1F3A; color: #fff; border-radius: 14px; padding: 12px 12px 12px 16px; box-shadow: 0 10px 30px rgba(4,12,26,.35); font-size: 14.5px; animation: aviso-sobe .2s ease-out; }
+.aviso span { flex: 1; }
+.aviso button { border: 0; background: rgba(95,220,194,.16); color: var(--sinal-luz); font-weight: 700; padding: 8px 14px; border-radius: 99px; cursor: pointer; }
+@keyframes aviso-sobe { from { transform: translateY(12px); opacity: 0; } }
+.foto-zoom { max-width: 100%; max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 8px; touch-action: none; transition: transform .12s ease-out; user-select: none; cursor: zoom-in; }
+.foto-zoom.ampliada { cursor: grab; transition: none; }
+.visor-palco { overflow: hidden; }
+@media (min-width: 1024px) { .avisos { left: calc(var(--lateral) + 24px); bottom: 24px; } }
+.nova-versao { position: fixed; z-index: 110; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: var(--sinal); color: var(--mata-esc); padding: 6px 6px 6px 14px; border-radius: 99px; box-shadow: 0 8px 24px rgba(4,12,26,.3); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.nova-versao button { border: 0; background: var(--mata-esc); color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 99px; cursor: pointer; }
+@media (min-width: 1024px) { .nova-versao { left: calc(50% + var(--lateral) / 2); } }
+.instalar { display: flex; gap: 12px; align-items: flex-start; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); padding: 14px; margin-top: 12px; }
+.instalar-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--mata); color: var(--sinal-luz); }
+.instalar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.instalar-txt small { color: var(--suave); font-size: 13px; }
+.instalar-acoes { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.instalar-passos { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; color: var(--texto); }
+/* Agenda: calendário do mês com quantidade de visitas por dia */
+.cal button.tem::after { display: none; }
+.cal-qtd { position: absolute; top: 1px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--sinal); color: var(--mata-esc); font-style: normal; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.cal button.sel .cal-qtd { background: #fff; }
+.cal button.hoje:not(.sel) span { box-shadow: inset 0 0 0 1.5px rgba(95,220,194,.7); width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center; }
+.hoje-btn { flex: none; }
+@media (min-width: 1024px) {
+  .cal { max-width: 640px; }
+  .cal button { height: 46px; font-size: 15.5px; }
+}
+/* Agronômica: menu Produtos | Calculadora */
+.agro-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.agro-menu button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; transition: background .18s, border-color .18s, transform .12s; min-width: 0; }
+.agro-menu button:active { transform: scale(.98); }
+.agro-menu button > span { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.1); color: #C4D3E6; transition: background .18s, color .18s; }
+.agro-menu button > div { min-width: 0; }
+.agro-menu b { display: block; font-size: 15.5px; }
+.agro-menu small { display: block; font-size: 12px; color: #A6B9D1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agro-menu button.on { background: #fff; border-color: #fff; color: var(--mata); box-shadow: 0 8px 22px rgba(0,0,0,.18); }
+.agro-menu button.on > span { background: var(--sinal); color: #fff; }
+.agro-menu button.on small { color: var(--suave); }
+.lista-recs { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 1024px) {
+  .agro-menu { max-width: 560px; }
+  .lista-recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+}

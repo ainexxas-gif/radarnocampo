@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir, novoId, salvar, type TipoVisita, type Visita } from '../db'
+import { ativos, db, novoId, salvar, type TipoVisita, type Visita } from '../db'
+import { excluirComDesfazer } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, Escolha, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { MODELOS } from '../relatorios'
@@ -21,6 +23,7 @@ export default function AgendarVisita() {
   const { id } = useParams()
   const [qs] = useSearchParams()
   const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [f, setF] = useState({
     data: qs.get('data') ?? hojeLocal(),
     hora: proximaHora(),
@@ -109,13 +112,14 @@ export default function AgendarVisita() {
             proxima_visita: null,
           }),
     })
-    nav(iniciarAgora ? `/visitas/${vid}/executar` : `/visitas/${vid}`, { replace: true })
+    if (iniciarAgora) nav(`/visitas/${vid}/executar`, { replace: true })
+    else concluir(`/visitas/${vid}`)
   }
 
   async function apagar() {
     if (!id) return
-    await excluir('visitas', id)
-    nav('/visitas', { replace: true })
+    await excluirComDesfazer('visitas', id, 'Agendamento excluído.')
+    concluir('/visitas')
   }
 
   const volta = `visitas/${id ? id + '/agendamento' : 'agendar'}`
@@ -212,7 +216,7 @@ export default function AgendarVisita() {
         </div>
 
         <Complemento titulo="Observação" sub="Um lembrete para essa visita (opcional)" valor={f.nota} onChange={set('nota')} placeholder="Ex.: levar régua, conferir falha no talhão 3" />
-        {id && <BotaoConfirmar rotulo="Excluir agendamento" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
+        {id && <BotaoConfirmar rotulo="Excluir agendamento" onConfirmar={apagar} />}
       </div>
       <div className="rodape-fixo">
         <div className="miolo">

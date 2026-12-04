@@ -3,9 +3,12 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { aplicarTema, temaSalvo } from '../tema'
 import { Icone, Radar } from './Icone'
 import { Portao } from './Portao'
+import { Avisos, BannerAtualizacao } from './ui'
+import { registrarTela } from '../navegacao'
 
 export default function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  registrarTela(pathname + search)
   const [, setT] = useState(0)
   useEffect(() => {
     aplicarTema(temaSalvo())
@@ -101,6 +104,8 @@ export default function Layout() {
       <main className={semAbas ? 'sem-abas' : undefined}>
         <Outlet />
       </main>
+      <Avisos />
+      <BannerAtualizacao />
       {!semAbas && (
         <nav className="abas">
           <div className="abas-in">{itens}</div>

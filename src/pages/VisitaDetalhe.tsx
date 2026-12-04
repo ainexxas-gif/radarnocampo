@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, ehAgendada, fotoBlob, type Cliente, type Foto, type Propriedade, type Talhao, type Visita } from '../db'
@@ -9,6 +9,7 @@ import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
+import { useFecharNoVoltar } from '../avisos'
 import { fmtData, fmtDia, fmtHora, hojeLocal, TIPOS_VISITA } from '../util'
 import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
@@ -81,7 +82,7 @@ function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (
     const n = comUrl[pos + d]
     if (n != null) setI(n)
   }
-  const [toque, setToque] = useState<number | null>(null)
+  useFecharNoVoltar(true, () => setI(null))
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setI(null)
@@ -128,22 +129,13 @@ function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (
           <Icone nome="fechar" tam={22} />
         </button>
       </div>
-      <div
-        className="visor-palco"
-        onTouchStart={(e) => setToque(e.touches.length === 1 ? e.touches[0].clientX : null)}
-        onTouchEnd={(e) => {
-          if (toque == null) return
-          const dx = e.changedTouches[0].clientX - toque
-          if (Math.abs(dx) > 50) ir(dx < 0 ? 1 : -1)
-          setToque(null)
-        }}
-      >
+      <div className="visor-palco">
         {pos > 0 && (
           <button type="button" className="visor-seta esq" aria-label="Foto anterior" onClick={(e) => { e.stopPropagation(); ir(-1) }}>
             <Icone nome="voltar" tam={24} />
           </button>
         )}
-        <img src={url!} alt="" onClick={(e) => e.stopPropagation()} />
+        <FotoZoom key={i} url={url!} onDeslizar={(d) => ir(d)} />
         {pos < comUrl.length - 1 && (
           <button type="button" className="visor-seta dir" aria-label="Próxima foto" onClick={(e) => { e.stopPropagation(); ir(1) }}>
             <Icone nome="seta" tam={24} />
@@ -164,6 +156,61 @@ function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (
         )}
       </div>
     </div>
+  )
+}
+
+/** Foto com zoom: pinça com dois dedos, toque duplo (ou clique duplo) e roda do mouse. Sem zoom, deslizar troca de foto. */
+function FotoZoom({ url, onDeslizar }: { url: string; onDeslizar: (d: number) => void }) {
+  const [z, setZ] = useState({ s: 1, x: 0, y: 0 })
+  const g = useRef<{ d0?: number; s0?: number; px?: number; py?: number; x0?: number; y0?: number; sx?: number; ultimo?: number }>({})
+  const limitar = (s: number) => Math.min(5, Math.max(1, s))
+  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+  const alternar = () => setZ((v) => (v.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 }))
+  return (
+    <img
+      src={url}
+      alt=""
+      draggable={false}
+      className={'foto-zoom' + (z.s > 1 ? ' ampliada' : '')}
+      style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})` }}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={alternar}
+      onWheel={(e) => setZ((v) => {
+        const s = limitar(v.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))
+        return s === 1 ? { s, x: 0, y: 0 } : { ...v, s }
+      })}
+      onTouchStart={(e) => {
+        const t = e.touches
+        if (t.length === 2) g.current = { d0: dist(t), s0: z.s }
+        else if (t.length === 1) {
+          const agora = Date.now()
+          if (g.current.ultimo && agora - g.current.ultimo < 280) {
+            alternar()
+            g.current = {}
+            return
+          }
+          g.current = { px: t[0].clientX, py: t[0].clientY, x0: z.x, y0: z.y, sx: t[0].clientX, ultimo: agora }
+        }
+      }}
+      onTouchMove={(e) => {
+        const t = e.touches
+        const c = g.current
+        if (t.length === 2 && c.d0) {
+          const s = limitar((c.s0 ?? 1) * (dist(t) / c.d0))
+          setZ((v) => (s === 1 ? { s, x: 0, y: 0 } : { ...v, s }))
+        } else if (t.length === 1 && z.s > 1 && c.px != null) {
+          setZ((v) => ({ ...v, x: (c.x0 ?? 0) + t[0].clientX - c.px!, y: (c.y0 ?? 0) + t[0].clientY - c.py! }))
+        }
+      }}
+      onTouchEnd={(e) => {
+        const c = g.current
+        if (z.s === 1 && c.sx != null && e.changedTouches.length === 1 && !c.d0) {
+          const dx = e.changedTouches[0].clientX - c.sx
+          if (Math.abs(dx) > 50) onDeslizar(dx < 0 ? 1 : -1)
+        }
+        if (e.touches.length === 0) g.current = { ultimo: c.ultimo }
+      }}
+    />
   )
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { db, salvar, type Cliente } from '../db'
 import { Campo, Complemento, EscolhaUF, TopoBranco } from '../components/ui'
 import { podeUsarRede } from '../offline'
@@ -29,7 +30,7 @@ export default function ClienteForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
   const volta = qs.get('volta')
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [f, setF] = useState(vazio)
   const [cepMsg, setCepMsg] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -109,8 +110,8 @@ export default function ClienteForm() {
       uf: txt(f.uf),
       observacoes: txt(f.observacoes),
     })
-    if (volta) nav(`/${volta}?cliente=${novoId}`, { replace: true })
-    else nav(`/clientes/${novoId}`, { replace: true })
+    if (volta) concluir(`/${volta}?cliente=${novoId}`)
+    else concluir(`/clientes/${novoId}`)
   }
 
   const secundarias = (c: string) =>
@@ -118,7 +119,7 @@ export default function ClienteForm() {
 
   return (
     <form className="tela" onSubmit={enviar}>
-      <TopoBranco titulo={id ? 'Editar produtor' : 'Novo produtor'} sub="Só nome e telefone são obrigatórios" voltar={id ? `/clientes/${id}` : volta ? `/${volta}` : '/areas'} />
+      <TopoBranco titulo={id ? 'Editar produtor' : 'Novo produtor'} sub="Só nome e telefone são obrigatórios" voltar={id ? `/clientes/${id}` : volta ? `/${volta}` : '/clientes'} />
       <div className="miolo form pilha">
         <div className="bloco">
           <span className="bloco-titulo">

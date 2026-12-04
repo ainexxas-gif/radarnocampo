@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, ehAgendada, excluir, type Visita } from '../db'
-import { Avatar, BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
+import { ativos, db, ehAgendada, type Visita } from '../db'
+import { excluirComDesfazer } from '../avisos'
+import { Avatar, BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 
 export default function ClienteDetalhe() {
   const { id } = useParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [fProp, setFProp] = useState('')
   const [fTal, setFTal] = useState('')
   const d = useLiveQuery(async () => {
@@ -34,9 +36,9 @@ export default function ClienteDetalhe() {
       <header className="ceu" style={{ paddingBottom: 44 }}>
         <div className="miolo">
           <div className="mes-linha">
-            <Link to="/clientes" className="btn-redondo" aria-label="Voltar">
+            <LinkVoltar para="/clientes" className="btn-redondo">
               <Icone nome="voltar" tam={20} />
-            </Link>
+            </LinkVoltar>
             <div />
             <Link to={`/clientes/${c.id}/editar`} className="btn-redondo" aria-label="Editar cliente">
               <Icone nome="editar" tam={18} />
@@ -257,9 +259,9 @@ export default function ClienteDetalhe() {
           )
         })()}
         <div style={{ marginTop: 24 }}>
-          <BotaoConfirmar rotulo="Excluir cliente" confirmar="Toque de novo para excluir" onConfirmar={async () => {
-            await excluir('clientes', c.id)
-            nav('/clientes', { replace: true })
+          <BotaoConfirmar rotulo="Excluir cliente" onConfirmar={async () => {
+            await excluirComDesfazer('clientes', c.id, 'Cliente excluído.')
+            concluir('/clientes')
           }} />
         </div>
       </div>

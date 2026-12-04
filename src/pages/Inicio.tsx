@@ -8,7 +8,7 @@ import type { Rascunho } from '../rascunho'
 import { fmtHora, hojeLocal } from '../util'
 import { CartaoVisita, ChipTipo, Pendente, PontoSync, useEstadoSync } from '../components/ui'
 import { Icone } from '../components/Icone'
-import { BotaoTema } from '../components/ui'
+import { BotaoTema, CartaoInstalar } from '../components/ui'
 import { descreverTempo, useClima } from '../clima'
 import { texturaCultura } from '../texturas'
 
@@ -158,6 +158,7 @@ export default function Inicio() {
             </button>
           </div>
         )}
+        <CartaoInstalar />
         {rascunho && (
           <Link to="/visitas/nova" className="pendente-card">
             <span className="assunto-ico">

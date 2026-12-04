@@ -5,6 +5,7 @@ import { ativos, db, type CategoriaProduto } from '../db'
 import { Icone } from '../components/Icone'
 import { Vazio } from '../components/ui'
 import { CATEGORIAS, nomeCategoria } from '../produtos'
+import { fmt } from '../solo'
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -12,11 +13,15 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 export default function Agronomica() {
   const [qs, setQs] = useSearchParams()
   const cat = (qs.get('cat') as CategoriaProduto) || 'herbicida'
+  const aba = qs.get('aba') === 'calculadora' ? 'calculadora' : 'produtos'
+  const irAba = (a: string) => setQs(a === 'calculadora' ? { aba: a } : { cat }, { replace: true })
   const [busca, setBusca] = useState('')
   const d = useLiveQuery(async () => {
     const produtos = ativos(await db.produtos.toArray()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-    const recs = ativos(await db.analises_solo.toArray()).length
-    return { produtos, recs }
+    const recs = ativos(await db.analises_solo.toArray()).sort((a, b) => (b.data_coleta ?? b.updated_at).localeCompare(a.data_coleta ?? a.updated_at))
+    const props = new Map((await db.propriedades.toArray()).map((p) => [p.id, p.nome]))
+    const talhoes = new Map((await db.talhoes.toArray()).map((t) => [t.id, t.nome]))
+    return { produtos, recs, props, talhoes }
   }, [])
   if (!d) return null
   const q = semAcento(busca.trim())
@@ -33,21 +38,82 @@ export default function Agronomica() {
               <h1 className="gigante">Agronômica</h1>
             </div>
           </div>
+          <div className="agro-menu" role="tablist">
+            <button type="button" role="tab" aria-selected={aba === 'produtos'} className={aba === 'produtos' ? 'on' : ''} onClick={() => irAba('produtos')}>
+              <span>
+                <Icone nome="broto" tam={22} />
+              </span>
+              <div>
+                <b>Produtos</b>
+                <small className="num">{d.produtos.length ? `${d.produtos.length} cadastrados` : 'Seu catálogo'}</small>
+              </div>
+            </button>
+            <button type="button" role="tab" aria-selected={aba === 'calculadora'} className={aba === 'calculadora' ? 'on' : ''} onClick={() => irAba('calculadora')}>
+              <span>
+                <Icone nome="regua" tam={22} />
+              </span>
+              <div>
+                <b>Calculadora</b>
+                <small className="num">{d.recs.length ? `${d.recs.length} ${d.recs.length === 1 ? 'recomendação' : 'recomendações'}` : 'Correção e adubação'}</small>
+              </div>
+            </button>
+          </div>
         </div>
       </header>
-      <div className="miolo pilha" style={{ paddingTop: 16 }}>
-        <Link to="/analises/nova" className="agro-calc">
-          <span className="agro-calc-ico">
-            <Icone nome="regua" tam={24} />
-          </span>
-          <div>
-            <b>Calculadora de correção e adubação</b>
-            <small>Calagem, gessagem, P e K pelo laudo ou pelas doses{d.recs ? ` · ${d.recs} ${d.recs === 1 ? 'salva' : 'salvas'}` : ''}</small>
+      {aba === 'calculadora' ? (
+        <div className="miolo pilha" style={{ paddingTop: 16 }}>
+          <Link to="/analises/nova" className="agro-calc">
+            <span className="agro-calc-ico">
+              <Icone nome="mais" tam={24} />
+            </span>
+            <div>
+              <b>Nova recomendação</b>
+              <small>Calagem, gessagem, P e K pelo laudo ou digitando as doses</small>
+            </div>
+            <Icone nome="seta" tam={18} />
+          </Link>
+          <div className="secao" style={{ marginTop: 8 }}>
+            <div>
+              <h2>Recomendações salvas</h2>
+              <small>{d.recs.length ? 'Toque para abrir, editar ou gerar o PDF' : 'Nenhuma ainda'}</small>
+            </div>
           </div>
-          <Icone nome="seta" tam={18} />
-        </Link>
-
-        <div className="secao" style={{ marginTop: 8 }}>
+          {d.recs.length === 0 ? (
+            <Vazio>As recomendações que você fizer aparecem aqui e também na página da área.</Vazio>
+          ) : (
+            <div className="lista-recs">
+              {d.recs.map((a) => {
+                const cal = (a.recomendacao?.calagem ?? {}) as { nc_t_ha?: number | null }
+                const ad = (a.recomendacao?.adubacao ?? null) as { p2o5_total?: number; k2o_total?: number } | null
+                return (
+                  <Link key={a.id} to={`/analises/${a.id}/editar`} className="analise-item">
+                    <span className="analise-ico">
+                      <Icone nome="regua" tam={20} />
+                    </span>
+                    <div>
+                      <b>
+                        {(a.propriedade_id && d.props.get(a.propriedade_id)) || 'Sem área'}
+                        {a.talhao_id && d.talhoes.get(a.talhao_id) ? ` · ${d.talhoes.get(a.talhao_id)}` : ''}
+                      </b>
+                      <small className="num">
+                        {a.data_coleta ? new Date(a.data_coleta + 'T12:00').toLocaleDateString('pt-BR') : 'Sem data'}
+                        {a.identificacao ? ` · ${a.identificacao}` : ''}
+                      </small>
+                      <small className="num">
+                        Calcário {cal.nc_t_ha == null ? '—' : `${fmt(cal.nc_t_ha, 2)} t/ha`}
+                        {ad && (ad.p2o5_total || ad.k2o_total) ? ` · ${fmt(ad.p2o5_total ?? 0, 0)} P₂O₅ · ${fmt(ad.k2o_total ?? 0, 0)} K₂O kg/ha` : ''}
+                      </small>
+                    </div>
+                    <Icone nome="seta" tam={18} />
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+      <div className="miolo pilha" style={{ paddingTop: 16 }}>
+        <div className="secao">
           <div>
             <h2>Produtos</h2>
             <small>Cadastre uma vez e use nas recomendações e relatórios</small>
@@ -99,6 +165,7 @@ export default function Agronomica() {
           </div>
         )}
       </div>
+      )}
     </>
   )
 }

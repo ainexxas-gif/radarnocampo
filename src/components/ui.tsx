@@ -9,6 +9,9 @@ import { Icone } from './Icone'
 import { aplicarTema, temaSalvo } from '../tema'
 import { useModoOffline } from '../offline'
 import { modelo } from '../relatorios'
+import { useVoltar } from '../navegacao'
+import { fecharAviso, useAvisos, useFecharNoVoltar } from '../avisos'
+import { atualizarAgora, ehIphone, instalarAgora, jaInstalado, useAtualizacao } from '../atualizacao'
 
 /** Sol/lua: troca entre tema claro e escuro. */
 export function BotaoTema() {
@@ -99,6 +102,24 @@ export function EscolhaUF(props: { valor: string; onChange: (v: string) => void 
   return <Escolha rotulo="UF" className="uf" valor={props.valor} onChange={props.onChange} vazio="—" opcoes={UFS.map((u) => ({ valor: u, rotulo: u }))} />
 }
 
+/** Link de voltar: retorna para a tela de onde veio (o "para" é só o destino quando não há tela anterior). */
+export function LinkVoltar({ para, className, children }: { para: string; className?: string; children: ReactNode }) {
+  const { voltar } = useVoltar()
+  return (
+    <Link
+      to={para}
+      className={className}
+      aria-label="Voltar"
+      onClick={(e) => {
+        e.preventDefault()
+        voltar(para)
+      }}
+    >
+      {children}
+    </Link>
+  )
+}
+
 /** Cabeçalho branco das telas de formulário: X (ou seta) + título + subtítulo. */
 export function TopoBranco(props: { titulo: string; sub?: string; voltar: string | (() => void); seta?: boolean }) {
   const ico = <Icone nome={props.seta ? 'voltar' : 'fechar'} tam={22} />
@@ -106,9 +127,9 @@ export function TopoBranco(props: { titulo: string; sub?: string; voltar: string
     <header className="topo-branco">
       <div className="miolo ceu-linha">
         {typeof props.voltar === 'string' ? (
-          <Link to={props.voltar} className="btn-fechar" aria-label="Voltar">
+          <LinkVoltar para={props.voltar} className="btn-fechar">
             {ico}
-          </Link>
+          </LinkVoltar>
         ) : (
           <button type="button" className="btn-fechar" aria-label="Voltar" onClick={props.voltar}>
             {ico}
@@ -198,17 +219,80 @@ export function CartaoVisita(props: {
 }
 
 /** Ação destrutiva em dois toques. */
-export function BotaoConfirmar(props: { rotulo: string; confirmar: string; onConfirmar: () => void; className?: string }) {
-  const [armado, setArmado] = useState(false)
-  useEffect(() => {
-    if (!armado) return
-    const t = setTimeout(() => setArmado(false), 5000)
-    return () => clearTimeout(t)
-  }, [armado])
+/** Janela de confirmação dentro do app (não usa o alerta do navegador). */
+export function Dialogo(props: { aberto: boolean; titulo: string; texto?: string; confirmar: string; perigo?: boolean; onConfirmar: () => void; onFechar: () => void }) {
+  useFecharNoVoltar(props.aberto, props.onFechar)
+  if (!props.aberto) return null
   return (
-    <button type="button" className={'botao perigo largo ' + (armado ? 'armado ' : '') + (props.className ?? '')} onClick={() => (armado ? props.onConfirmar() : setArmado(true))}>
-      {armado ? props.confirmar : props.rotulo}
-    </button>
+    <div className="folha-fundo dialogo-fundo" onClick={props.onFechar}>
+      <div className="folha dialogo" role="alertdialog" aria-modal="true" aria-label={props.titulo} onClick={(e) => e.stopPropagation()}>
+        {props.perigo && (
+          <span className="dialogo-ico">
+            <Icone nome="lixo" tam={22} />
+          </span>
+        )}
+        <b>{props.titulo}</b>
+        {props.texto && <p>{props.texto}</p>}
+        <div className="dialogo-acoes">
+          <button type="button" className="botao claro" onClick={props.onFechar}>
+            Cancelar
+          </button>
+          <button type="button" className={'botao ' + (props.perigo ? 'vermelho' : '')} onClick={props.onConfirmar} autoFocus>
+            {props.confirmar}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Botão de excluir: abre a confirmação com botão vermelho. */
+export function BotaoConfirmar(props: { rotulo: string; confirmar?: string; texto?: string; onConfirmar: () => void; className?: string }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <>
+      <button type="button" className={'botao perigo largo ' + (props.className ?? '')} onClick={() => setAberto(true)}>
+        <Icone nome="lixo" tam={18} /> {props.rotulo}
+      </button>
+      <Dialogo
+        aberto={aberto}
+        perigo
+        titulo={props.rotulo + '?'}
+        texto={props.texto ?? 'Logo depois aparece a opção de desfazer, caso tenha sido sem querer.'}
+        confirmar={props.confirmar ?? 'Excluir'}
+        onFechar={() => setAberto(false)}
+        onConfirmar={() => {
+          setAberto(false)
+          props.onConfirmar()
+        }}
+      />
+    </>
+  )
+}
+
+/** Avisos no pé da tela, com ação opcional (Desfazer). */
+export function Avisos() {
+  const l = useAvisos()
+  if (!l.length) return null
+  return (
+    <div className="avisos" role="status" aria-live="polite">
+      {l.map((a) => (
+        <div key={a.id} className="aviso">
+          <span>{a.texto}</span>
+          {a.acao && (
+            <button
+              type="button"
+              onClick={() => {
+                fecharAviso(a.id)
+                a.acao!.fn()
+              }}
+            >
+              {a.acao.rotulo}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -320,6 +404,84 @@ export function EscolhaBusca(props: {
         </div>
       )}
       {props.obrigatorio && !sel && <em>Obrigatório</em>}
+    </div>
+  )
+}
+
+/** Faixa "Nova versão disponível · Atualizar". */
+export function BannerAtualizacao() {
+  const { novaVersao } = useAtualizacao()
+  if (!novaVersao) return null
+  return (
+    <div className="nova-versao" role="status">
+      <Icone nome="sync" tam={18} />
+      <span>Nova versão disponível</span>
+      <button type="button" onClick={atualizarAgora}>
+        Atualizar
+      </button>
+    </div>
+  )
+}
+
+/** Convite para instalar o app (Android/computador com um toque; iPhone com o passo a passo). */
+export function CartaoInstalar() {
+  const { podeInstalar } = useAtualizacao()
+  const [fechado, setFechado] = useState(() => {
+    try {
+      return localStorage.getItem('rnc.instalar') === 'nao'
+    } catch {
+      return false
+    }
+  })
+  const [passos, setPassos] = useState(false)
+  const iphone = ehIphone()
+  if (fechado || jaInstalado() || (!podeInstalar && !iphone)) return null
+  const fechar = () => {
+    try {
+      localStorage.setItem('rnc.instalar', 'nao')
+    } catch {
+      /* sem armazenamento */
+    }
+    setFechado(true)
+  }
+  return (
+    <div className="instalar">
+      <span className="instalar-ico">
+        <Icone nome="baixar" tam={22} />
+      </span>
+      <div className="instalar-txt">
+        <b>Instale o Radar no Campo</b>
+        <small>Abre direto da tela inicial, em tela cheia e funciona sem sinal.</small>
+        {passos && (
+          <ol className="instalar-passos">
+            <li>
+              Toque em <b>Compartilhar</b> (o quadrado com a seta para cima, embaixo no Safari)
+            </li>
+            <li>
+              Role e toque em <b>Adicionar à Tela de Início</b>
+            </li>
+            <li>
+              Toque em <b>Adicionar</b>
+            </li>
+          </ol>
+        )}
+        <div className="instalar-acoes">
+          {podeInstalar ? (
+            <button type="button" className="botao peq" onClick={() => instalarAgora()}>
+              Instalar
+            </button>
+          ) : (
+            !passos && (
+              <button type="button" className="botao peq" onClick={() => setPassos(true)}>
+                Como instalar
+              </button>
+            )
+          )}
+          <button type="button" className="link-texto" onClick={fechar}>
+            Agora não
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

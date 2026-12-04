@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir, novoId, salvar, type AnaliseSolo as Analise, type CamadaSolo } from '../db'
+import { ativos, db, novoId, salvar, type AnaliseSolo as Analise, type CamadaSolo } from '../db'
+import { excluirComDesfazer } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { BotaoPdf } from '../components/BotaoPdf'
@@ -25,7 +27,7 @@ const paraNumeros = (t: Textos): Record<string, CamadaSolo> =>
 export default function AnaliseSoloForm() {
   const { id } = useParams()
   const [qs] = useSearchParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const [propId, setPropId] = useState(qs.get('propriedade') ?? '')
   const [talhaoId, setTalhaoId] = useState(qs.get('talhao') ?? '')
   const [dataColeta, setDataColeta] = useState(hojeLocal())
@@ -204,11 +206,11 @@ export default function AnaliseSoloForm() {
             },
       observacoes: txt(obs),
     })
-    if (navegar) nav(`/propriedades/${prop.id}?analise=${aid}`, { replace: true })
+    if (navegar) concluir(`/propriedades/${prop.id}?analise=${aid}`)
   }
 
   const total = (tha: number | null) => (tha != null && area ? `${fmt(tha * area, 1)} t na área (${fmt(area, 0)} ha)` : null)
-  const voltar = prop ? `/propriedades/${prop.id}` : '/areas'
+  const voltar = prop ? `/propriedades/${prop.id}` : '/agronomica'
 
   return (
     <form
@@ -422,10 +424,9 @@ export default function AnaliseSoloForm() {
         {id && (
           <BotaoConfirmar
             rotulo="Excluir análise"
-            confirmar="Toque de novo para excluir"
             onConfirmar={async () => {
-              await excluir('analises_solo', id)
-              nav(voltar, { replace: true })
+              await excluirComDesfazer('analises_solo', id, 'Análise excluída.')
+              concluir(voltar)
             }}
           />
         )}

@@ -1,7 +1,9 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db, excluir } from '../db'
-import { BotaoConfirmar, CartaoVisita, Pendente, Vazio } from '../components/ui'
+import { ativos, db } from '../db'
+import { excluirComDesfazer } from '../avisos'
+import { BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
 import { texturaCultura } from '../texturas'
@@ -9,7 +11,7 @@ import { fmt, indices } from '../solo'
 
 export default function PropriedadeDetalhe() {
   const { id } = useParams()
-  const nav = useNavigate()
+  const { concluir } = useVoltar()
   const d = useLiveQuery(async () => {
     const p = await db.propriedades.get(id!)
     const cliente = p ? await db.clientes.get(p.cliente_id) : undefined
@@ -33,9 +35,9 @@ export default function PropriedadeDetalhe() {
       <header className="ceu" style={{ paddingBottom: 44 }}>
         <div className="miolo">
           <div className="mes-linha">
-            <Link to="/areas" className="btn-redondo" aria-label="Voltar">
+            <LinkVoltar para="/areas" className="btn-redondo">
               <Icone nome="voltar" tam={20} />
-            </Link>
+            </LinkVoltar>
             <div />
             <Link to={`/propriedades/${p.id}/editar`} className="btn-redondo" aria-label="Editar propriedade">
               <Icone nome="editar" tam={18} />
@@ -201,9 +203,9 @@ export default function PropriedadeDetalhe() {
           </div>
         )}
         <div style={{ marginTop: 24 }}>
-          <BotaoConfirmar rotulo="Excluir propriedade" confirmar="Toque de novo para excluir" onConfirmar={async () => {
-            await excluir('propriedades', p.id)
-            nav('/areas', { replace: true })
+          <BotaoConfirmar rotulo="Excluir propriedade" onConfirmar={async () => {
+            await excluirComDesfazer('propriedades', p.id, 'Propriedade excluída.')
+            concluir('/areas')
           }} />
         </div>
       </div>
