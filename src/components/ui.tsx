@@ -256,3 +256,70 @@ export function PontoSync() {
 }
 
 export { TIPOS_VISITA }
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Escolher de uma lista tocando ou procurando pelo nome (lista aberta ao tocar, filtra ao digitar). */
+export function EscolhaBusca(props: {
+  rotulo: string
+  valor: string
+  onChange: (v: string) => void
+  opcoes: { valor: string; rotulo: string; sub?: string }[]
+  placeholder?: string
+  obrigatorio?: boolean
+}) {
+  const sel = props.opcoes.find((o) => o.valor === props.valor)
+  const [texto, setTexto] = useState('')
+  const [aberto, setAberto] = useState(false)
+  const q = semAcento(texto.trim())
+  const lista = props.opcoes.filter((o) => !q || semAcento(o.rotulo + ' ' + (o.sub ?? '')).includes(q))
+  const escolher = (v: string) => {
+    props.onChange(v)
+    setTexto('')
+    setAberto(false)
+  }
+  return (
+    <div className="campo escolha-busca">
+      <span>{props.rotulo}</span>
+      <div className={'eb-caixa' + (aberto ? ' aberto' : '')}>
+        <Icone nome="busca" tam={18} />
+        <input
+          value={aberto ? texto : sel?.rotulo ?? ''}
+          placeholder={sel && aberto ? sel.rotulo : props.placeholder ?? 'Escolher ou procurar'}
+          onFocus={() => setAberto(true)}
+          onBlur={() => setTimeout(() => setAberto(false), 150)}
+          onChange={(e) => (setTexto(e.target.value), setAberto(true))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && aberto && lista[0]) {
+              e.preventDefault()
+              escolher(lista[0].valor)
+            }
+          }}
+          autoComplete="off"
+          aria-label={props.rotulo}
+        />
+        {sel && !aberto && (
+          <button type="button" className="eb-limpar" aria-label="Limpar" onClick={() => props.onChange('')}>
+            <Icone nome="fechar" tam={16} />
+          </button>
+        )}
+        {!sel && !aberto && <Icone nome="baixo" tam={18} />}
+      </div>
+      {aberto && (
+        <div className="eb-lista" onMouseDown={(e) => e.preventDefault()}>
+          {lista.length === 0 && <p className="eb-vazio">Nenhum resultado para “{texto}”.</p>}
+          {lista.slice(0, 50).map((o) => (
+            <button type="button" key={o.valor} className={o.valor === props.valor ? 'on' : ''} onClick={() => escolher(o.valor)}>
+              <Avatar nome={o.rotulo} />
+              <span>
+                {o.rotulo}
+                {o.sub && <small>{o.sub}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {props.obrigatorio && !sel && <em>Obrigatório</em>}
+    </div>
+  )
+}

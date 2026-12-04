@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type TipoVisita, type Visita } from '../db'
-import { BotaoConfirmar, Campo, Complemento, Escolha, TopoBranco } from '../components/ui'
+import { BotaoConfirmar, Campo, Complemento, Escolha, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { MODELOS } from '../relatorios'
 import { hojeLocal, TIPOS_VISITA, txt } from '../util'
@@ -137,19 +137,23 @@ export default function AgendarVisita() {
         <div className="bloco">
           <span className="bloco-titulo">
             <b>Cliente e local</b>
-            <Link to={`/clientes/novo?volta=${volta}`} className="link-texto">
-              + Novo cliente
+            <Link to={`/clientes/novo?volta=${volta}`} className="icone-quadrado peq" aria-label="Novo cliente" title="Novo cliente">
+              <Icone nome="mais" tam={18} />
             </Link>
           </span>
-          <Escolha
+          <EscolhaBusca
             rotulo="Cliente"
             valor={f.cliente_id}
             onChange={(v) => {
               const ps = base?.props.filter((p) => p.cliente_id === v) ?? []
               setF((s) => ({ ...s, cliente_id: v, propriedade_id: ps.length === 1 ? ps[0].id : '', talhao_id: '' }))
             }}
-            vazio="Escolher cliente"
-            opcoes={(base?.clientes ?? []).map((c) => ({ valor: c.id, rotulo: c.status === 'prospect' ? `${c.nome} (prospect)` : c.nome }))}
+            placeholder="Escolher ou procurar cliente"
+            opcoes={(base?.clientes ?? []).map((c) => ({
+              valor: c.id,
+              rotulo: c.nome,
+              sub: [c.status === 'prospect' ? 'Prospect' : null, [c.municipio, c.uf].filter(Boolean).join(' - ')].filter(Boolean).join(' · ') || undefined,
+            }))}
             obrigatorio
           />
           {f.cliente_id && propsCli.length === 0 && (

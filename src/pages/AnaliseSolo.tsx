@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir, novoId, salvar, type AnaliseSolo as Analise, type CamadaSolo } from '../db'
-import { BotaoConfirmar, Campo, Complemento, TopoBranco } from '../components/ui'
+import { BotaoConfirmar, Campo, Complemento, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { hojeLocal, txt } from '../util'
 import { CAMADAS, CAMPOS_SOLO, PADRAO_CALAGEM, calagemAlCaMg, calagemSaturacao, fmt, gessagem, indices, numero, type ParamCalagem } from '../solo'
@@ -159,17 +159,18 @@ export default function AnaliseSoloForm() {
           <span className="bloco-titulo">
             <b>Onde foi coletada</b>
           </span>
-          <label className="campo">
-            <span>Propriedade</span>
-            <select value={propId} onChange={(e) => (setPropId(e.target.value), setTalhaoId(''))} required>
-              <option value="">Escolher propriedade</option>
-              {base?.props.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nome} · {base.clientes.find((c) => c.id === x.cliente_id)?.nome ?? ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <EscolhaBusca
+            rotulo="Propriedade"
+            valor={propId}
+            onChange={(v) => (setPropId(v), setTalhaoId(''))}
+            placeholder="Escolher ou procurar fazenda"
+            opcoes={(base?.props ?? []).map((x) => ({
+              valor: x.id,
+              rotulo: x.nome,
+              sub: [base?.clientes.find((c) => c.id === x.cliente_id)?.nome, x.municipio].filter(Boolean).join(' · ') || undefined,
+            }))}
+            obrigatorio
+          />
           {talhoesProp.length > 0 && (
             <div className="talhoes-op solto">
               <button type="button" className={!talhaoId ? 'on' : ''} onClick={() => setTalhaoId('')}>
