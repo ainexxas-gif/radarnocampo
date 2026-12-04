@@ -599,3 +599,23 @@ body:has(.entrada) { background: #071426; }
 }
 @keyframes gira3d { 50% { transform: rotateY(-14deg) rotateX(6deg) rotateZ(2deg) translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .fone3d { animation: none; } }
+
+/* ===== v0.8 · correções do iPhone ===== */
+/* radar do topo: sem bordas duras (no Safari aparecia como uma faixa diagonal) */
+.ceu::after { width: 560px; height: 560px; right: -260px; top: -280px; background: conic-gradient(from 0deg, rgba(95,220,194,0) 0deg, rgba(95,220,194,.16) 55deg, rgba(95,220,194,.02) 75deg, rgba(95,220,194,0) 90deg, transparent 360deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%); mask: radial-gradient(closest-side, #000 30%, transparent 100%); }
+.ceu .mes-linha { align-items: center; }
+.ceu .mes-linha .botao { flex: none; }
+.ceu .busca { margin-top: 20px; }
+
+/* fotos da visita: legenda com hora e local, e visor dentro do app */
+.foto-item { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.foto-abrir { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+.foto-item figcaption { font-size: 11.5px; line-height: 1.45; color: var(--suave); overflow-wrap: anywhere; }
+.foto-item figcaption .ico { vertical-align: -2px; color: var(--verde); }
+.foto-item .foto-vazia { text-align: center; padding: 8px; }
+.visor { position: fixed; inset: 0; z-index: 100; background: rgba(4,10,20,.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 20px); }
+.visor img { max-width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; border-radius: 10px; }
+.visor-fechar { position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 12px; width: 44px; height: 44px; border-radius: 99px; border: 0; background: rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.visor-info { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.visor-info a { color: var(--sinal-luz); font-weight: 700; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }

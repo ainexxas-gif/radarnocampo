@@ -1,33 +1,66 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
+import { ativos, db, fotoBlob, type Foto } from '../db'
 import { supabase } from '../supabase'
 import { ChipTipo, Pendente, TopoBranco, Vazio } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { fmtData, fmtDia, fmtHora, TIPOS_VISITA } from '../util'
 import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
-function FotoVisita({ blob, caminho }: { blob?: Blob; caminho: string | null }) {
+function FotoVisita({ foto, local }: { foto: Foto; local?: string }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [aberta, setAberta] = useState(false)
+  const [usarNuvem, setUsarNuvem] = useState(false)
   useEffect(() => {
+    const blob = usarNuvem ? undefined : fotoBlob(foto)
     if (blob) {
       const u = URL.createObjectURL(blob)
       setUrl(u)
       return () => URL.revokeObjectURL(u)
     }
-    if (caminho) {
+    if (foto.caminho) {
       supabase()
         ?.storage.from('fotos')
-        .createSignedUrl(caminho, 3600)
+        .createSignedUrl(foto.caminho, 3600)
         .then(({ data }) => setUrl(data?.signedUrl ?? null))
-    }
-  }, [blob, caminho])
-  if (!url) return <div className="foto-vazia">foto</div>
+    } else setUrl(null)
+  }, [foto, usarNuvem])
+  const quando = new Date(foto.tirada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  const coord = foto.lat != null && foto.lng != null ? `${foto.lat.toFixed(5)}, ${foto.lng.toFixed(5)}` : null
   return (
-    <a href={url} target="_blank" rel="noreferrer">
-      <img src={url} alt="" />
-    </a>
+    <figure className="foto-item">
+      {url ? (
+        <button type="button" className="foto-abrir" onClick={() => setAberta(true)} aria-label="Ver foto">
+          <img src={url} alt="" onError={() => (!usarNuvem && foto.caminho ? setUsarNuvem(true) : setUrl(null))} />
+        </button>
+      ) : (
+        <div className="foto-vazia">Foto indisponível neste aparelho</div>
+      )}
+      <figcaption>
+        <Icone nome="relogio" tam={12} /> {quando}
+        <br />
+        <Icone nome="pin" tam={12} /> {coord ?? 'Sem GPS'}
+      </figcaption>
+      {aberta && url && (
+        <div className="visor" role="dialog" aria-label="Foto" onClick={() => setAberta(false)}>
+          <button type="button" className="visor-fechar" aria-label="Fechar">
+            <Icone nome="fechar" tam={22} />
+          </button>
+          <img src={url} alt="" />
+          <div className="visor-info" onClick={(e) => e.stopPropagation()}>
+            <b>{quando}{local ? ' · ' + local : ''}</b>
+            {coord ? (
+              <a href={`https://maps.google.com/?q=${foto.lat},${foto.lng}`} target="_blank" rel="noreferrer">
+                <Icone nome="pin" tam={14} /> {coord} · abrir no mapa
+              </a>
+            ) : (
+              <span>Sem GPS</span>
+            )}
+          </div>
+        </div>
+      )}
+    </figure>
   )
 }
 
@@ -134,7 +167,7 @@ export default function VisitaDetalhe() {
             </div>
             <div className="galeria">
               {d.fotos.map((f) => (
-                <FotoVisita key={f.id} blob={f.blob} caminho={f.caminho} />
+                <FotoVisita key={f.id} foto={f} local={d.talhao?.nome ?? d.prop?.nome} />
               ))}
             </div>
           </>

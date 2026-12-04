@@ -90,8 +90,17 @@ export interface Foto extends Base {
   lat: number | null
   lng: number | null
   tirada_em: string
-  /** imagem guardada no aparelho (não vai para a tabela, vai para o Storage) */
+  /** imagem guardada no aparelho em bytes (não vai para a tabela, vai para o Storage).
+   *  Bytes e não Blob: no iPhone o Safari perde Blobs guardados no IndexedDB (WebKitBlobResource erro 1). */
+  dados?: ArrayBuffer
+  /** formato antigo (até v0.8): pode estar ilegível no iPhone */
   blob?: Blob
+}
+
+/** Imagem da foto guardada no aparelho, se houver. */
+export function fotoBlob(f: { dados?: ArrayBuffer; blob?: Blob }): Blob | undefined {
+  if (f.dados) return new Blob([f.dados], { type: 'image/jpeg' })
+  return f.blob
 }
 
 export interface Meta {

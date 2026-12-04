@@ -7,7 +7,7 @@ import { getMeta, setMeta, db } from './db'
  */
 export interface FotoRascunho {
   id: string
-  blob: Blob
+  dados: ArrayBuffer
   lat: number | null
   lng: number | null
   tirada_em: string

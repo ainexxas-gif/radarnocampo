@@ -1,5 +1,5 @@
 import { modoOffline, podeUsarRede } from './offline'
-import { db, getMeta, setMeta, registrarAgendadorSync, TABELAS, type NomeTabela } from './db'
+import { db, getMeta, setMeta, registrarAgendadorSync, TABELAS, type NomeTabela, fotoBlob } from './db'
 import { supabase } from './supabase'
 
 export type EstadoSync = {
@@ -25,9 +25,10 @@ function setEstado(p: Partial<EstadoSync>) {
 
 /** Remove campos que só existem no aparelho antes de enviar. */
 function limpar(r: Record<string, unknown>) {
-  const { _sync, blob, ...resto } = r
+  const { _sync, blob, dados, ...resto } = r
   void _sync
   void blob
+  void dados
   return resto
 }
 
@@ -55,9 +56,18 @@ async function enviarFotos(org: string) {
   const sb = supabase()!
   const pendentes = await db.fotos.where('_sync').equals(1).toArray()
   for (const f of pendentes) {
-    if (f.blob && !f.caminho && !f.deleted_at) {
+    const arquivo = fotoBlob(f)
+    if (arquivo && !f.caminho && !f.deleted_at) {
       const caminho = `${org}/${f.visita_id}/${f.id}.jpg`
-      const { error } = await sb.storage.from('fotos').upload(caminho, f.blob, {
+      let bytes: ArrayBuffer
+      try {
+        bytes = await arquivo.arrayBuffer()
+      } catch {
+        // Foto antiga que o Safari do iPhone perdeu: não dá para recuperar, então não trava a sincronização
+        await db.fotos.update(f.id, { deleted_at: new Date().toISOString(), blob: undefined })
+        continue
+      }
+      const { error } = await sb.storage.from('fotos').upload(caminho, new Blob([bytes], { type: 'image/jpeg' }), {
         contentType: 'image/jpeg',
         upsert: true,
       })

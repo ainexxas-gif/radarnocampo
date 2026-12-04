@@ -29,7 +29,7 @@ export async function comprimirImagem(arquivo: File, max = 1600, carimbo?: strin
   g.drawImage(bmp, 0, 0, c.width, c.height)
   if (carimbo?.length) {
     // Carimbo no rodapé da foto: data, hora e coordenadas (prova de onde e quando foi tirada)
-    const fs = Math.max(14, Math.round(c.width / 42))
+    const fs = Math.max(16, Math.round(c.width / 30))
     const pad = Math.round(fs * 0.7)
     const alt = carimbo.length * fs * 1.35 + pad * 2
     g.fillStyle = 'rgba(10, 31, 58, .72)'

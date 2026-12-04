@@ -16,7 +16,7 @@ function agoraLocal() {
   return d.toISOString().slice(0, 16)
 }
 
-type FotoNova = { id: string; blob: Blob; url: string; lat: number | null; lng: number | null; tirada_em: string }
+type FotoNova = { id: string; blob: Blob; dados: ArrayBuffer; url: string; lat: number | null; lng: number | null; tirada_em: string }
 type Checkin = { lat: number; lng: number; precisao: number; em: string }
 
 const ESTADIOS = ['VE', 'VC', 'V1', 'V2', 'V3', 'V4', 'V6', 'V8', 'Vn', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'Perfilhamento', 'Florescimento', 'Enchimento de grãos', 'Maturação', 'Colheita']
@@ -101,7 +101,14 @@ export default function VisitaForm() {
         setF((s) => ({ ...s, ...(r.f as typeof f) }))
         setRespostas(r.respostas as Respostas)
         setCheckin(r.checkin)
-        setFotos(r.fotos.map((x) => ({ ...x, url: URL.createObjectURL(x.blob) })))
+        setFotos(
+          (r.fotos ?? [])
+            .filter((x) => x.dados)
+            .map(({ dados, ...x }) => {
+              const blob = new Blob([dados], { type: 'image/jpeg' })
+              return { ...x, blob, dados, url: URL.createObjectURL(blob) }
+            }),
+        )
         if (r.visitaId) visitaIdNova.current = r.visitaId
         setRetomado(true)
       } else fazerCheckin()
@@ -130,7 +137,7 @@ export default function VisitaForm() {
         f,
         respostas,
         checkin,
-        fotos: fotos.map(({ id: fid, blob, lat, lng, tirada_em }) => ({ id: fid, blob, lat, lng, tirada_em })),
+        fotos: fotos.map(({ id: fid, dados, lat, lng, tirada_em }) => ({ id: fid, dados, lat, lng, tirada_em })),
         etapa: 'form',
         atualizado: '',
       }
@@ -191,7 +198,7 @@ export default function VisitaForm() {
     const novas: FotoNova[] = []
     for (const a of Array.from(arquivos)) {
       const blob = await comprimirImagem(a, 1600, textoCarimbo(pos, agora, talhaoSel?.nome ?? propSel?.nome))
-      novas.push({ id: novoId(), blob, url: URL.createObjectURL(blob), lat: pos?.lat ?? null, lng: pos?.lng ?? null, tirada_em: agora.toISOString() })
+      novas.push({ id: novoId(), blob, dados: await blob.arrayBuffer(), url: URL.createObjectURL(blob), lat: pos?.lat ?? null, lng: pos?.lng ?? null, tirada_em: agora.toISOString() })
     }
     setFotos((s) => [...s, ...novas])
   }
@@ -243,7 +250,7 @@ export default function VisitaForm() {
       proxima_visita: txt(f.proxima_visita),
     })
     for (const ft of fotos) {
-      await salvar<Foto>('fotos', { id: ft.id, visita_id: visitaId, caminho: null, lat: ft.lat, lng: ft.lng, tirada_em: ft.tirada_em, blob: ft.blob })
+      await salvar<Foto>('fotos', { id: ft.id, visita_id: visitaId, caminho: null, lat: ft.lat, lng: ft.lng, tirada_em: ft.tirada_em, dados: ft.dados })
     }
     if (!id) await apagarRascunho()
     nav(`/visitas/${visitaId}`, { replace: true })
