@@ -1,7 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, excluir } from '../db'
-import { Cabecalho, Info, Pendente, Vazio } from '../components/ui'
+import { BotaoConfirmar, Cabecalho, Info, Item, Pendente, Vazio } from '../components/ui'
+import { Icone } from '../components/Icone'
 
 export default function PropriedadeDetalhe() {
   const { id } = useParams()
@@ -16,49 +17,65 @@ export default function PropriedadeDetalhe() {
   }, [id])
   if (!d) return null
   const p = d.p
-  if (!p || p.deleted_at) return <Vazio>Propriedade não encontrada.</Vazio>
+  if (!p || p.deleted_at) return <div className="pagina"><Vazio>Propriedade não encontrada.</Vazio></div>
   const somaTalhoes = d.talhoes.reduce((s, t) => s + (t.area_ha ?? 0), 0)
 
   async function apagar() {
-    if (!confirm(`Excluir a propriedade ${p!.nome}?`)) return
-    await excluir('propriedades', p!.id)
+        await excluir('propriedades', p!.id)
     nav(`/clientes/${p!.cliente_id}`, { replace: true })
   }
 
   return (
     <div className="pagina">
       <Cabecalho
-        titulo={p.nome}
+        titulo=""
         voltar={`/clientes/${p.cliente_id}`}
         acao={
-          <Link to={`/propriedades/${p.id}/editar`} className="botao pequeno claro">
-            Editar
+          <Link to={`/propriedades/${p.id}/editar`} className="botao pequeno contorno">
+            <Icone nome="editar" tam={16} /> Editar
           </Link>
         }
       />
       <div className="cartao">
-        <Info rotulo="Cliente" valor={d.cliente?.nome} />
-        <Info rotulo="Município" valor={[p.municipio, p.uf].filter(Boolean).join(' / ')} />
-        <Info rotulo="Área total" valor={p.area_total_ha ? `${p.area_total_ha} ha` : null} />
-        <Info
-          rotulo="Localização"
-          valor={
-            p.lat != null &&
-            p.lng != null && (
-              <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noreferrer">
-                {p.lat.toFixed(5)}, {p.lng.toFixed(5)} (abrir no mapa)
-              </a>
-            )
-          }
-        />
-        <Info rotulo="Observações" valor={p.observacoes} />
-        <Pendente sync={p._sync} />
+        <div className="ficha-topo">
+          <span className="avatar verde">
+            <Icone nome="fazenda" tam={24} />
+          </span>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 22, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{p.nome}</h1>
+            <small>
+              <Link to={`/clientes/${p.cliente_id}`}>{d.cliente?.nome}</Link>
+            </small>{' '}
+            <Pendente sync={p._sync} />
+          </div>
+        </div>
+        <div className="info-grade">
+          <Info rotulo="Município" valor={[p.municipio, p.uf].filter(Boolean).join(' / ')} />
+          <Info rotulo="Área total" valor={p.area_total_ha ? `${p.area_total_ha.toLocaleString('pt-BR')} ha` : null} />
+          <Info rotulo="Área em talhões" valor={somaTalhoes ? `${somaTalhoes.toLocaleString('pt-BR')} ha` : null} />
+          <Info
+            rotulo="Sede"
+            valor={
+              p.lat != null &&
+              p.lng != null && (
+                <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noreferrer">
+                  Abrir no mapa
+                </a>
+              )
+            }
+          />
+          <Info rotulo="Observações" valor={p.observacoes && <p className="pre">{p.observacoes}</p>} largo />
+        </div>
       </div>
 
+      <Link to={`/visitas/nova?cliente=${p.cliente_id}&propriedade=${p.id}`} className="botao grande">
+        <Icone nome="mais" tam={20} /> Nova visita nesta propriedade
+      </Link>
+
       <div className="secao">
-        <h2>Talhões {somaTalhoes > 0 && <small>({somaTalhoes.toLocaleString('pt-BR')} ha)</small>}</h2>
+        <h2>Talhões</h2>
         <Link to={`/talhoes/novo?propriedade=${p.id}`} className="botao pequeno claro">
-          + Talhão
+          <Icone nome="mais" tam={16} /> Talhão
         </Link>
       </div>
       {d.talhoes.length === 0 ? (
@@ -66,23 +83,26 @@ export default function PropriedadeDetalhe() {
       ) : (
         <ul className="lista">
           {d.talhoes.map((t) => (
-            <li key={t.id}>
-              <Link to={`/talhoes/${t.id}/editar`}>
-                <b>{t.nome}</b>
-                <small>
-                  {[t.area_ha ? `${t.area_ha.toLocaleString('pt-BR')} ha` : null, t.cultura, t.safra].filter(Boolean).join(' · ')} <Pendente sync={t._sync} />
-                </small>
-              </Link>
-            </li>
+            <Item
+              key={t.id}
+              to={`/talhoes/${t.id}/editar`}
+              inicio={
+                <span className="avatar">
+                  <Icone nome="talhao" tam={20} />
+                </span>
+              }
+              titulo={t.nome}
+              sub={
+                <>
+                  {[t.area_ha ? `${t.area_ha.toLocaleString('pt-BR')} ha` : null, t.cultura, t.safra].filter(Boolean).join(' · ')}
+                  <Pendente sync={t._sync} />
+                </>
+              }
+            />
           ))}
         </ul>
       )}
-      <Link to={`/visitas/nova?cliente=${p.cliente_id}&propriedade=${p.id}`} className="botao grande">
-        + Nova visita nesta propriedade
-      </Link>
-      <button className="botao perigo" onClick={apagar}>
-        Excluir propriedade
-      </button>
+      <BotaoConfirmar rotulo="Excluir propriedade" confirmar="Toque de novo para excluir" onConfirmar={apagar} />
     </div>
   )
 }

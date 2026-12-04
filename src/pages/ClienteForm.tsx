@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db, salvar, type Cliente } from '../db'
-import { Cabecalho, Campo, EscolhaUF, Texto } from '../components/ui'
+import { Cabecalho, Campo, EscolhaUF, Grupo, Texto } from '../components/ui'
 import { txt } from '../util'
 
 export default function ClienteForm() {
@@ -44,18 +44,26 @@ export default function ClienteForm() {
   return (
     <form className="pagina" onSubmit={enviar}>
       <Cabecalho titulo={id ? 'Editar cliente' : 'Novo cliente'} voltar={id ? `/clientes/${id}` : '/clientes'} />
-      <Campo rotulo="Nome do produtor ou empresa" valor={f.nome} onChange={set('nome')} obrigatorio />
-      <Campo rotulo="CPF ou CNPJ" valor={f.cpf_cnpj} onChange={set('cpf_cnpj')} modo="numeric" />
-      <Campo rotulo="Telefone / WhatsApp" valor={f.telefone} onChange={set('telefone')} tipo="tel" modo="tel" />
-      <Campo rotulo="E-mail" valor={f.email} onChange={set('email')} tipo="email" modo="email" />
-      <div className="linha">
-        <Campo rotulo="Município" valor={f.municipio} onChange={set('municipio')} />
-        <EscolhaUF valor={f.uf} onChange={set('uf')} />
+      <Grupo titulo="Produtor">
+        <Campo rotulo="Nome do produtor ou empresa" valor={f.nome} onChange={set('nome')} obrigatorio />
+        <Campo rotulo="CPF ou CNPJ" valor={f.cpf_cnpj} onChange={set('cpf_cnpj')} modo="numeric" />
+      </Grupo>
+      <Grupo titulo="Contato">
+        <Campo rotulo="Telefone / WhatsApp" valor={f.telefone} onChange={set('telefone')} tipo="tel" modo="tel" placeholder="(64) 99999-0000" />
+        <Campo rotulo="E-mail" valor={f.email} onChange={set('email')} tipo="email" modo="email" />
+        <div className="linha">
+          <Campo rotulo="Município" valor={f.municipio} onChange={set('municipio')} />
+          <EscolhaUF valor={f.uf} onChange={set('uf')} />
+        </div>
+      </Grupo>
+      <Grupo>
+        <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} placeholder="Ex.: prefere contato pela manhã, filho cuida da parte comercial" />
+      </Grupo>
+      <div className="acoes-rodape">
+        <button className="botao grande" type="submit">
+          Salvar cliente
+        </button>
       </div>
-      <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
-      <button className="botao grande" type="submit">
-        Salvar
-      </button>
     </form>
   )
 }

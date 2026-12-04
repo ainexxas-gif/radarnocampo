@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, excluir, salvar, type Talhao } from '../db'
-import { Cabecalho, Campo, Texto } from '../components/ui'
+import { BotaoConfirmar, Cabecalho, Campo, Grupo, Texto } from '../components/ui'
+import { Icone } from '../components/Icone'
 import { num, pegarGps, txt } from '../util'
 
 const CULTURAS = ['Soja', 'Milho', 'Milho safrinha', 'Algodão', 'Feijão', 'Trigo', 'Sorgo', 'Café', 'Cana-de-açúcar', 'Pastagem', 'Citros', 'Eucalipto']
@@ -66,7 +67,7 @@ export default function TalhaoForm() {
   }
 
   async function apagar() {
-    if (!id || !confirm('Excluir este talhão?')) return
+    if (!id) return
     await excluir('talhoes', id)
     nav(`/propriedades/${propId}`, { replace: true })
   }
@@ -74,36 +75,42 @@ export default function TalhaoForm() {
   return (
     <form className="pagina" onSubmit={enviar}>
       <Cabecalho titulo={id ? 'Editar talhão' : 'Novo talhão'} voltar={`/propriedades/${propId}`} />
-      <Campo rotulo="Nome ou número do talhão" valor={f.nome} onChange={set('nome')} obrigatorio placeholder="Ex.: T1, Pivô 2" />
-      <Campo rotulo="Área (ha)" valor={f.area_ha} onChange={set('area_ha')} modo="decimal" />
-      <label className="campo">
-        <span>Cultura</span>
-        <input list="culturas" value={f.cultura} onChange={(e) => set('cultura')(e.target.value)} />
-        <datalist id="culturas">
-          {CULTURAS.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
-      </label>
-      <Campo rotulo="Safra" valor={f.safra} onChange={set('safra')} placeholder="2026/27" />
-      <div className="linha">
-        <Campo rotulo="Latitude" valor={f.lat} onChange={set('lat')} modo="decimal" />
-        <Campo rotulo="Longitude" valor={f.lng} onChange={set('lng')} modo="decimal" />
-      </div>
-      <button type="button" className="botao claro" onClick={gps}>
-        📍 Usar minha localização (centro do talhão)
-      </button>
-      {gpsMsg && <p className="dica">{gpsMsg}</p>}
-      <p className="dica">Desenho do contorno no mapa e importação de KML entram numa próxima versão.</p>
-      <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
-      <button className="botao grande" type="submit" disabled={!propId}>
-        Salvar
-      </button>
-      {id && (
-        <button type="button" className="botao perigo" onClick={apagar}>
-          Excluir talhão
+      <Grupo titulo="Talhão">
+        <Campo rotulo="Nome ou número do talhão" valor={f.nome} onChange={set('nome')} obrigatorio placeholder="Ex.: T1, Pivô 2" />
+        <div className="linha">
+          <Campo rotulo="Área (ha)" valor={f.area_ha} onChange={set('area_ha')} modo="decimal" />
+          <Campo rotulo="Safra" valor={f.safra} onChange={set('safra')} placeholder="2026/27" />
+        </div>
+        <label className="campo">
+          <span>Cultura</span>
+          <input list="culturas" value={f.cultura} onChange={(e) => set('cultura')(e.target.value)} placeholder="Toque para escolher ou digite" />
+          <datalist id="culturas">
+            {CULTURAS.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+      </Grupo>
+      <Grupo titulo="Localização">
+        <button type="button" className="botao claro" onClick={gps}>
+          <Icone nome="mira" tam={18} /> Marcar o centro do talhão
         </button>
-      )}
+        {gpsMsg && <p className="dica">{gpsMsg}</p>}
+        <div className="linha">
+          <Campo rotulo="Latitude" valor={f.lat} onChange={set('lat')} modo="decimal" />
+          <Campo rotulo="Longitude" valor={f.lng} onChange={set('lng')} modo="decimal" />
+        </div>
+        <p className="dica">Desenho do contorno no mapa e importação de KML chegam numa próxima versão.</p>
+      </Grupo>
+      <Grupo>
+        <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} />
+      </Grupo>
+      <div className="acoes-rodape">
+        <button className="botao grande" type="submit" disabled={!propId}>
+          Salvar talhão
+        </button>
+      </div>
+      {id && <BotaoConfirmar rotulo="Excluir talhão" confirmar="Toque de novo para excluir" onConfirmar={apagar} />}
     </form>
   )
 }

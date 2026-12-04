@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, salvar, type Propriedade } from '../db'
-import { Cabecalho, Campo, EscolhaUF, Texto } from '../components/ui'
+import { Cabecalho, Campo, EscolhaUF, Grupo, Texto } from '../components/ui'
+import { Icone } from '../components/Icone'
 import { num, pegarGps, txt } from '../util'
 
 export default function PropriedadeForm() {
@@ -64,24 +65,33 @@ export default function PropriedadeForm() {
   return (
     <form className="pagina" onSubmit={enviar}>
       <Cabecalho titulo={id ? 'Editar propriedade' : 'Nova propriedade'} voltar={id ? `/propriedades/${id}` : `/clientes/${clienteId}`} />
-      <Campo rotulo="Nome da fazenda/sítio" valor={f.nome} onChange={set('nome')} obrigatorio />
-      <div className="linha">
-        <Campo rotulo="Município" valor={f.municipio} onChange={set('municipio')} />
-        <EscolhaUF valor={f.uf} onChange={set('uf')} />
+      <Grupo titulo="Propriedade">
+        <Campo rotulo="Nome da fazenda ou sítio" valor={f.nome} onChange={set('nome')} obrigatorio />
+        <div className="linha">
+          <Campo rotulo="Município" valor={f.municipio} onChange={set('municipio')} />
+          <EscolhaUF valor={f.uf} onChange={set('uf')} />
+        </div>
+        <Campo rotulo="Área total (ha)" valor={f.area_total_ha} onChange={set('area_total_ha')} modo="decimal" />
+      </Grupo>
+      <Grupo titulo="Localização da sede">
+        <button type="button" className="botao claro" onClick={gps}>
+          <Icone nome="mira" tam={18} /> Usar minha localização agora
+        </button>
+        {gpsMsg && <p className="dica">{gpsMsg}</p>}
+        <div className="linha">
+          <Campo rotulo="Latitude" valor={f.lat} onChange={set('lat')} modo="decimal" />
+          <Campo rotulo="Longitude" valor={f.lng} onChange={set('lng')} modo="decimal" />
+        </div>
+        <p className="dica">Com a sede marcada, o app avisa quando o check-in da visita estiver longe da fazenda.</p>
+      </Grupo>
+      <Grupo>
+        <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} placeholder="Acesso, porteira, referências para chegar" />
+      </Grupo>
+      <div className="acoes-rodape">
+        <button className="botao grande" type="submit" disabled={!clienteId}>
+          Salvar propriedade
+        </button>
       </div>
-      <Campo rotulo="Área total (ha)" valor={f.area_total_ha} onChange={set('area_total_ha')} modo="decimal" />
-      <div className="linha">
-        <Campo rotulo="Latitude" valor={f.lat} onChange={set('lat')} modo="decimal" />
-        <Campo rotulo="Longitude" valor={f.lng} onChange={set('lng')} modo="decimal" />
-      </div>
-      <button type="button" className="botao claro" onClick={gps}>
-        📍 Usar minha localização (sede)
-      </button>
-      {gpsMsg && <p className="dica">{gpsMsg}</p>}
-      <Texto rotulo="Observações" valor={f.observacoes} onChange={set('observacoes')} placeholder="Acesso, referências, etc." />
-      <button className="botao grande" type="submit" disabled={!clienteId}>
-        Salvar
-      </button>
     </form>
   )
 }

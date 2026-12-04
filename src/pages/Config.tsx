@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configSupabase, salvarConfigSupabase, supabase } from '../supabase'
 import { limparDadosLocais, ouvirSync, sincronizar, contarPendentes, type EstadoSync } from '../sync'
-import { Cabecalho, Campo } from '../components/ui'
+import { Campo } from '../components/ui'
+import { Icone, Radar } from '../components/Icone'
 import { fmtData } from '../util'
 
 export default function Config() {
@@ -62,9 +63,14 @@ export default function Config() {
     sincronizar()
   }
 
+  const [confirmaSair, setConfirmaSair] = useState(0)
   async function sair() {
     const n = await contarPendentes()
-    if (n > 0 && !confirm(`Há ${n} registro(s) ainda não enviados. Se sair agora eles serão perdidos. Sair mesmo assim?`)) return
+    if (n > 0 && !confirmaSair) {
+      setConfirmaSair(n)
+      return
+    }
+    setConfirmaSair(0)
     await supabase()?.auth.signOut()
     await limparDadosLocais()
     setMsg('Você saiu. Os dados deste aparelho foram apagados.')
@@ -73,78 +79,106 @@ export default function Config() {
   const sb = supabase()
 
   return (
-    <div className="pagina">
-      <Cabecalho titulo="Conta e sincronização" />
-
-      {msg && <p className="aviso">{msg}</p>}
-
-      {!sb || editandoCfg ? (
-        <form className="cartao" onSubmit={salvarCfg}>
-          <h2>Conectar ao servidor</h2>
-          <p className="dica">
-            Sem isso o app funciona, mas os dados ficam só neste aparelho. Cole aqui o endereço (Project URL) e a chave pública (anon /
-            publishable key) do seu projeto no Supabase.
-          </p>
-          <Campo rotulo="Project URL" valor={url} onChange={setUrl} placeholder="https://xxxx.supabase.co" obrigatorio />
-          <Campo rotulo="Chave pública (anon / publishable)" valor={key} onChange={setKey} obrigatorio />
-          <button className="botao" type="submit">
-            Salvar conexão
-          </button>
-        </form>
-      ) : sessao ? (
-        <div className="cartao">
-          <h2>Conectado</h2>
-          <p>
-            Entrou como <b>{sessao.user.email}</b>
-          </p>
-          <p className="dica">
-            {st?.rodando
-              ? 'Sincronizando…'
-              : st?.erro
-                ? 'Último erro: ' + st.erro
-                : st?.ultimoSync
-                  ? 'Última sincronização: ' + fmtData(st.ultimoSync)
-                  : 'Ainda não sincronizou nesta sessão.'}
-          </p>
-          <button className="botao" onClick={() => sincronizar()}>
-            Sincronizar agora
-          </button>
-          <button className="botao perigo" onClick={sair}>
-            Sair da conta
-          </button>
+    <>
+      <section className="entrada">
+        <div className="entrada-in">
+          <h1>
+            <Radar tam={44} /> Radar no Campo
+          </h1>
+          <p>Visitas, clientes e talhões na palma da mão. Tudo fica salvo no celular e sobe sozinho quando o sinal volta.</p>
+          <div className="fatos">
+            <span>
+              <Icone nome="semsinal" tam={15} /> Funciona sem sinal
+            </span>
+            <span>
+              <Icone nome="pin" tam={15} /> Check-in por GPS
+            </span>
+            <span>
+              <Icone nome="whats" tam={15} /> Relatório no WhatsApp
+            </span>
+          </div>
         </div>
-      ) : (
-        <form className="cartao" onSubmit={autenticar}>
-          <div className="tipos">
-            <button type="button" className={modo === 'entrar' ? 'ativo' : ''} onClick={() => setModo('entrar')}>
-              Entrar
+      </section>
+
+      <div className="pagina sobe">
+        {msg && <p className="aviso">{msg}</p>}
+
+        {!sb || editandoCfg ? (
+          <form className="cartao" onSubmit={salvarCfg}>
+            <h2>Conectar ao servidor</h2>
+            <p className="dica">
+              Sem isso o app já funciona, mas os dados ficam só neste aparelho. Cole o endereço (Project URL) e a chave pública (publishable ou anon) do
+              seu projeto no Supabase.
+            </p>
+            <Campo rotulo="Project URL" valor={url} onChange={setUrl} placeholder="https://xxxx.supabase.co" obrigatorio />
+            <Campo rotulo="Chave pública (publishable ou anon)" valor={key} onChange={setKey} obrigatorio />
+            <button className="botao grande azul" type="submit">
+              Salvar conexão
             </button>
-            <button type="button" className={modo === 'criar' ? 'ativo' : ''} onClick={() => setModo('criar')}>
-              Criar conta
+          </form>
+        ) : sessao ? (
+          <div className="cartao">
+            <div className="ficha-topo">
+              <span className="avatar verde">
+                <Icone nome="conta" tam={22} />
+              </span>
+              <div>
+                <b style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{(sessao.user.user_metadata?.nome as string) || sessao.user.email}</b>
+                <br />
+                <small>{sessao.user.email}</small>
+              </div>
+            </div>
+            <p className="dica">
+              {st?.rodando
+                ? 'Sincronizando…'
+                : st?.erro
+                  ? 'Último erro: ' + st.erro
+                  : st?.ultimoSync
+                    ? 'Última sincronização: ' + fmtData(st.ultimoSync)
+                    : 'Ainda não sincronizou nesta sessão.'}
+            </p>
+            <button className="botao azul" onClick={() => sincronizar()}>
+              <Icone nome="sync" tam={18} /> Sincronizar agora
+            </button>
+            {confirmaSair > 0 && (
+              <p className="alerta">
+                Há {confirmaSair} {confirmaSair === 1 ? 'registro ainda não enviado' : 'registros ainda não enviados'}. Se sair agora, eles serão perdidos. Toque em
+                Sair de novo para confirmar.
+              </p>
+            )}
+            <button className={'botao perigo' + (confirmaSair ? ' armado' : '')} onClick={sair}>
+              <Icone nome="sair" tam={18} /> {confirmaSair ? 'Sair mesmo assim' : 'Sair da conta'}
             </button>
           </div>
-          {modo === 'criar' && <Campo rotulo="Seu nome" valor={nome} onChange={setNome} obrigatorio />}
-          <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
-          <Campo rotulo="Senha (mín. 6 caracteres)" valor={senha} onChange={setSenha} tipo="password" obrigatorio />
-          <button className="botao grande" type="submit">
-            {modo === 'entrar' ? 'Entrar' : 'Criar conta'}
+        ) : (
+          <form className="cartao" onSubmit={autenticar}>
+            <div className="tipos dois">
+              <button type="button" className={modo === 'entrar' ? 'ativo' : ''} onClick={() => setModo('entrar')}>
+                Entrar
+              </button>
+              <button type="button" className={modo === 'criar' ? 'ativo' : ''} onClick={() => setModo('criar')}>
+                Criar conta
+              </button>
+            </div>
+            {modo === 'criar' && <Campo rotulo="Seu nome" valor={nome} onChange={setNome} obrigatorio />}
+            <Campo rotulo="E-mail" valor={email} onChange={setEmail} tipo="email" modo="email" obrigatorio />
+            <Campo rotulo="Senha" valor={senha} onChange={setSenha} tipo="password" obrigatorio dica="Mínimo de 6 caracteres." />
+            <button className="botao grande" type="submit">
+              {modo === 'entrar' ? 'Entrar' : 'Criar minha conta'}
+            </button>
+            <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
+          </form>
+        )}
+
+        {sb && !editandoCfg && !sessao && (
+          <button className="botao contorno" onClick={() => setEditandoCfg(true)}>
+            Alterar conexão com o servidor
           </button>
-          <p className="dica">Precisa de internet só para entrar. Depois o app funciona sem sinal.</p>
-        </form>
-      )}
+        )}
 
-      {sb && !editandoCfg && !sessao && (
-        <button className="botao claro" onClick={() => setEditandoCfg(true)}>
-          Alterar conexão com o servidor
-        </button>
-      )}
-
-      <p className="dica rodape">
-        Radar no Campo · versão {__VERSAO__}
-        <br />
-        Tudo que você cadastra fica salvo no aparelho e é enviado ao servidor quando houver internet.
-      </p>
-    </div>
+        <p className="dica rodape">Radar no Campo · versão {__VERSAO__}</p>
+      </div>
+    </>
   )
 }
 

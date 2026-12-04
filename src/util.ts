@@ -58,3 +58,10 @@ export const TIPOS_VISITA = {
 } as const
 
 export const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
+
+/** Data de hoje (ou da data dada) no fuso do aparelho, no formato AAAA-MM-DD. */
+export function hojeLocal(d = new Date()) {
+  const x = new Date(d)
+  x.setMinutes(x.getMinutes() - x.getTimezoneOffset())
+  return x.toISOString().slice(0, 10)
+}
