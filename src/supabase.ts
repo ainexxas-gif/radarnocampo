@@ -18,15 +18,20 @@ function lerLS(k: string) {
   }
 }
 
+/** Aceita o endereço colado com /rest/v1/ no fim e deixa só a raiz do projeto. */
+export function limparUrl(u: string) {
+  return u.trim().replace(/\/(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '')
+}
+
 export function configSupabase() {
   return {
-    url: lerLS(LS_URL) || import.meta.env.VITE_SUPABASE_URL || '',
+    url: limparUrl(lerLS(LS_URL) || import.meta.env.VITE_SUPABASE_URL || ''),
     key: lerLS(LS_KEY) || import.meta.env.VITE_SUPABASE_ANON_KEY || '',
   }
 }
 
 export function salvarConfigSupabase(url: string, key: string) {
-  localStorage.setItem(LS_URL, url.trim())
+  localStorage.setItem(LS_URL, limparUrl(url))
   localStorage.setItem(LS_KEY, key.trim())
   cliente = null
 }

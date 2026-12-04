@@ -11,16 +11,13 @@ e instala na tela inicial. Toda vez que o código mudar no GitHub, a Vercel atua
    (Se não aparecer, clique em *Adjust GitHub App Permissions* e libere o repositório.)
 4. A Vercel reconhece sozinha que é um projeto **Vite**. Não mude nada em *Build* nem em *Output*.
 
-## 2. Colocar o endereço do Supabase
+## 2. Endereço do Supabase (já vem pronto)
 
-Ainda na mesma tela, abra **Environment Variables** e adicione duas linhas:
+O endereço e a chave **pública** do Supabase já estão no arquivo `.env.production` do repositório,
+então **não precisa** preencher *Environment Variables* na Vercel.
 
-| Name | Value |
-| --- | --- |
-| `VITE_SUPABASE_URL` | o **Project URL** do Supabase (ex.: `https://abcdefghijk.supabase.co`) |
-| `VITE_SUPABASE_ANON_KEY` | a **Publishable key** (ou *anon public key*) |
-
-(Veja onde pegar esses valores no passo 4 de [SUPABASE.md](SUPABASE.md).)
+Se um dia trocar de projeto no Supabase, é só me avisar (ou criar na Vercel as variáveis
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, que têm prioridade).
 
 ## 3. Publicar
 
