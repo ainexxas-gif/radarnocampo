@@ -960,3 +960,8 @@ main.sem-abas ~ .avisos, .avisos:only-child { bottom: calc(env(safe-area-inset-b
 @keyframes esq-pulsa { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .esq-linha { animation: none; } }
 @media (min-width: 1024px) { .esq-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); } }
+/* iPhone: campo de data/hora tem largura mínima própria e invadia o campo ao lado */
+.linha > * { flex: 1 1 0; min-width: 0; }
+.linha > .campo.uf { flex: 0 0 96px; }
+input[type='date'], input[type='time'], input[type='datetime-local'] { min-width: 0; max-width: 100%; width: 100%; display: block; -webkit-appearance: none; appearance: none; text-align: left; }
+input::-webkit-date-and-time-value { text-align: left; }
