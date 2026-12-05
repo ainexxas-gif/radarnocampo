@@ -3,12 +3,13 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ativos, db, novoId, salvar, type AnaliseSolo as Analise, type CamadaSolo } from '../db'
-import { excluirComDesfazer } from '../avisos'
+import { excluirComDesfazer, useFecharNoVoltar } from '../avisos'
 import { BotaoConfirmar, Campo, Complemento, EscolhaBusca, TopoBranco } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { BotaoPdf } from '../components/BotaoPdf'
 import { gerarPdfRecomendacao } from '../pdfRecomendacao'
 import { hojeLocal, txt } from '../util'
+import { lerLaudo, type AmostraLida, type LaudoLido } from '../leituraLaudo'
 import { CAMADAS, CAMPOS_SOLO, PADRAO_CALAGEM, calagemAlCaMg, calagemSaturacao, classeK, classeP, fmt, gessagem, indices, kCorretiva, lerFormula, manutencaoDe, numero, pCorretiva, pManutencao, type ParamCalagem } from '../solo'
 
 type Textos = Record<string, Record<string, string>>
@@ -51,6 +52,13 @@ export default function AnaliseSoloForm() {
   })
   const setA = (k: keyof typeof ad) => (v: string) => setAd((s) => ({ ...s, [k]: v }))
   const [salvando, setSalvando] = useState(false)
+  // Leitura automática do laudo pela foto
+  const [lendo, setLendo] = useState(false)
+  const [erroLeitura, setErroLeitura] = useState('')
+  const [lidos, setLidos] = useState<Set<string>>(new Set())
+  const [avisosLeitura, setAvisosLeitura] = useState<string[]>([])
+  const [escolherAmostra, setEscolherAmostra] = useState<LaudoLido | null>(null)
+  const arquivoRef = useRef<HTMLInputElement>(null)
   const idFixo = useRef(id ?? novoId())
 
   const base = useLiveQuery(async () => {
@@ -146,7 +154,57 @@ export default function AnaliseSoloForm() {
 
   const ok = !!propId && (modo === 'laudo' ? preenchidos > 0 : dCal != null || dGes != null || p2o5 > 0)
 
-  const setValor = (chave: string) => (v: string) => setTextos((s) => ({ ...s, [camada]: { ...s[camada], [chave]: v } }))
+  const setValor = (chave: string) => (v: string) => {
+    setTextos((s) => ({ ...s, [camada]: { ...s[camada], [chave]: v } }))
+    setLidos((l) => {
+      if (!l.has(camada + '.' + chave)) return l
+      const n = new Set(l)
+      n.delete(camada + '.' + chave)
+      return n
+    })
+  }
+
+  function aplicarLeitura(l: LaudoLido, a: AmostraLida) {
+    const novos = paraTextos({})
+    const marcados = new Set<string>()
+    for (const c of a.camadas) {
+      if (!novos[c.profundidade]) continue
+      for (const f of CAMPOS_SOLO) {
+        const v = c[f.chave]
+        if (typeof v === 'number' && isFinite(v)) {
+          novos[c.profundidade][f.chave] = String(v).replace('.', ',')
+          marcados.add(c.profundidade + '.' + f.chave)
+        }
+      }
+    }
+    setTextos(novos)
+    setLidos(marcados)
+    if (l.laboratorio) setLab((x) => x || l.laboratorio!)
+    if (a.identificacao) setIdent((x) => x || a.identificacao!)
+    if (l.data_coleta && /^\d{4}-\d{2}-\d{2}$/.test(l.data_coleta)) setDataColeta(l.data_coleta)
+    setAvisosLeitura(l.avisos ?? [])
+    setCamada('0-20')
+    setEscolherAmostra(null)
+  }
+
+  async function lerArquivo(f: File | undefined) {
+    if (!f) return
+    setErroLeitura('')
+    setLendo(true)
+    try {
+      const r = await lerLaudo(f)
+      if ('erro' in r) return setErroLeitura(r.erro)
+      const comDados = r.amostras.filter((a) => a.camadas.length)
+      if (!comDados.length) return setErroLeitura('Não encontrei números de análise nessa imagem. Tente uma foto mais de perto, reta e com boa luz.')
+      if (comDados.length === 1) aplicarLeitura(r, comDados[0])
+      else setEscolherAmostra({ ...r, amostras: comDados })
+    } catch {
+      setErroLeitura('Não foi possível ler agora. Tente de novo.')
+    } finally {
+      setLendo(false)
+      if (arquivoRef.current) arquivoRef.current.value = ''
+    }
+  }
 
   async function gravar(navegar = true) {
     if (!ok || salvando || !prop) return
@@ -292,6 +350,30 @@ export default function AnaliseSoloForm() {
             <b>Resultado do laudo</b>
             <small>{camada} cm</small>
           </span>
+          <input ref={arquivoRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => lerArquivo(e.target.files?.[0])} />
+          <button type="button" className="ler-laudo" onClick={() => arquivoRef.current?.click()} disabled={lendo}>
+            <span className="ler-laudo-ico">{lendo ? <i className="girando" /> : <Icone nome="camera" tam={22} />}</span>
+            <div>
+              <b>{lendo ? 'Lendo o laudo…' : 'Ler laudo pela foto'}</b>
+              <small>{lendo ? 'Leva uns segundos' : 'Foto ou PDF do laudo: o app preenche e você confere'}</small>
+            </div>
+          </button>
+          {erroLeitura && <p className="alerta">{erroLeitura}</p>}
+          {lidos.size > 0 && (
+            <div className="lido-aviso">
+              <b>
+                <Icone nome="check" tam={16} /> {lidos.size} valores lidos da foto
+              </b>
+              <span>Confira os campos em verde, nas duas camadas, antes de salvar. Ao corrigir um valor, a marcação some.</span>
+              {avisosLeitura.length > 0 && (
+                <ul>
+                  {avisosLeitura.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="segmento dois">
             {CAMADAS.map((k) => (
               <button type="button" key={k} className={camada === k ? 'ativo' : ''} onClick={() => setCamada(k)}>
@@ -301,7 +383,7 @@ export default function AnaliseSoloForm() {
           </div>
           <div className="solo-grade">
             {CAMPOS_SOLO.map((f) => (
-              <label key={f.chave} className="campo solo-campo">
+              <label key={f.chave} className={'campo solo-campo' + (lidos.has(camada + '.' + f.chave) ? ' lido' : '')}>
                 <span>{f.rotulo}</span>
                 <div>
                   <input inputMode="decimal" value={textos[camada]?.[f.chave] ?? ''} onChange={(e) => setValor(f.chave)(e.target.value)} placeholder="—" />
@@ -438,6 +520,39 @@ export default function AnaliseSoloForm() {
           </button>
         </div>
       </div>
+      {escolherAmostra && <EscolherAmostra laudo={escolherAmostra} onEscolher={(a) => aplicarLeitura(escolherAmostra, a)} onFechar={() => setEscolherAmostra(null)} />}
     </form>
+  )
+}
+
+/** O laudo tinha várias amostras: a pessoa escolhe qual é desta área. */
+function EscolherAmostra({ laudo, onEscolher, onFechar }: { laudo: LaudoLido; onEscolher: (a: AmostraLida) => void; onFechar: () => void }) {
+  useFecharNoVoltar(true, onFechar)
+  return (
+    <div className="folha-fundo" onClick={onFechar}>
+      <div className="folha" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <i className="folha-alca" />
+        <b>Qual amostra é desta área?</b>
+        <p>O laudo tem {laudo.amostras.length} amostras. Escolha uma; para as outras, faça uma recomendação para cada área.</p>
+        <div className="pilha">
+          {laudo.amostras.map((a, i) => {
+            const sup = a.camadas.find((c) => c.profundidade === '0-20')
+            return (
+              <button key={i} type="button" className="linha-acao" style={{ width: '100%', cursor: 'pointer' }} onClick={() => onEscolher(a)}>
+                <Icone nome="regua" tam={18} />
+                <span style={{ textAlign: 'left' }}>
+                  <b>{a.identificacao || `Amostra ${i + 1}`}</b>
+                  <small style={{ display: 'block', color: 'var(--suave)' }}>
+                    {a.camadas.map((c) => c.profundidade + ' cm').join(' e ')}
+                    {sup?.argila != null ? ` · argila ${String(sup.argila).replace('.', ',')}%` : ''}
+                  </small>
+                </span>
+                <Icone nome="seta" tam={18} />
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>
   )
 }

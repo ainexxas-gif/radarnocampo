@@ -965,3 +965,15 @@ main.sem-abas ~ .avisos, .avisos:only-child { bottom: calc(env(safe-area-inset-b
 .linha > .campo.uf { flex: 0 0 96px; }
 input[type='date'], input[type='time'], input[type='datetime-local'] { min-width: 0; max-width: 100%; width: 100%; display: block; -webkit-appearance: none; appearance: none; text-align: left; }
 input::-webkit-date-and-time-value { text-align: left; }
+/* Ler laudo pela foto */
+.ler-laudo { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--sinal) 70%, transparent); background: color-mix(in srgb, var(--sinal) 9%, var(--cartao)); color: var(--texto); cursor: pointer; margin-bottom: 4px; }
+.ler-laudo:disabled { cursor: progress; opacity: .85; }
+.ler-laudo > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ler-laudo small { color: var(--suave); font-size: 13px; }
+.ler-laudo-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--mata); color: var(--sinal-luz); }
+.girando { width: 20px; height: 20px; border-radius: 99px; border: 2.5px solid rgba(255,255,255,.25); border-top-color: var(--sinal-luz); animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.lido-aviso { display: flex; flex-direction: column; gap: 4px; background: var(--verde-claro, #E6F6F2); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; color: var(--texto); }
+.lido-aviso b { display: inline-flex; align-items: center; gap: 6px; color: var(--verde-texto); }
+.lido-aviso ul { margin: 4px 0 0; padding-left: 18px; color: var(--suave); }
+.solo-campo.lido input { background: color-mix(in srgb, var(--sinal) 14%, var(--cartao)); border-color: var(--sinal); }
