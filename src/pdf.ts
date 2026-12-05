@@ -3,6 +3,7 @@ import { ativos, db, fotoBlob, type Foto } from './db'
 import { supabase } from './supabase'
 import { modelo, textoValor, visivel, type Produto, type Respostas } from './relatorios'
 import { TIPOS_VISITA } from './util'
+import MARCA_PNG from './assets/marca-pdf.png?inline'
 
 /**
  * PDF da visita para mandar ao cliente. Gerado no próprio aparelho (funciona sem internet).
@@ -371,15 +372,9 @@ export function marca(doc: jsPDF, direita: number, topo: number) {
   doc.setFontSize(14)
   const cx = direita - Math.max(w, w2) - 8
   const cy = topo + 1.5
-  doc.setDrawColor(...AZUL)
-  doc.setLineWidth(1.1)
-  doc.circle(cx, cy, 5, 'S')
-  doc.setLineWidth(0.8)
-  doc.circle(cx, cy, 2.7, 'S')
-  doc.setFillColor(...AZUL)
-  doc.circle(cx, cy, 0.9, 'F')
-  doc.setFillColor(...VERDE)
-  doc.circle(cx + 2.5, cy - 2.9, 1.1, 'F')
+  // Símbolo atual (radar com broto), mesma arte do app. Anel externo com raio de 5 mm.
+  const lado = (52 / 21) * 5
+  doc.addImage(MARCA_PNG, 'PNG', cx - lado / 2, cy - lado / 2, lado, lado)
   doc.setTextColor(...AZUL)
   doc.text('Radar no Campo', direita, cy + 1.3, { align: 'right' })
   doc.setFont('helvetica', 'normal')

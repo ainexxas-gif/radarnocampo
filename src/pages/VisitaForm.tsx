@@ -10,6 +10,7 @@ import { FormRelatorio } from '../components/FormRelatorio'
 import { texturaCultura } from '../texturas'
 import { faltando, linhasRelatorio, MODELOS, modelo, type Produto, type Respostas } from '../relatorios'
 import { apagarRascunho, guardarRascunho, lerRascunho, type Rascunho } from '../rascunho'
+import { Visor } from './VisitaDetalhe'
 import { comprimirImagem, distanciaKm, fmtHora, num, pegarGps, textoCarimbo, TIPOS_VISITA, txt } from '../util'
 
 function agoraLocal() {
@@ -50,6 +51,7 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
   const [checkin, setCheckin] = useState<Checkin | null>(null)
   const [gpsMsg, setGpsMsg] = useState('')
   const [fotos, setFotos] = useState<FotoNova[]>([])
+  const [fotoAberta, setFotoAberta] = useState<number | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [busca, setBusca] = useState('')
@@ -372,8 +374,10 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
           </div>
           {fotos.length > 0 && (
             <div className="galeria">
-              {fotos.map((ft) => (
-                <img key={ft.id} src={ft.url} alt="" />
+              {fotos.map((ft, n) => (
+                <button type="button" key={ft.id} className="foto-abrir" onClick={() => setFotoAberta(n)} aria-label="Ver foto">
+                  <img src={ft.url} alt="" />
+                </button>
               ))}
             </div>
           )}
@@ -386,6 +390,9 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
             </button>
           </div>
         </div>
+        {fotoAberta != null && fotos[fotoAberta] && (
+          <Visor itens={fotos.map((ft) => ({ foto: { id: ft.id, tirada_em: ft.tirada_em, lat: ft.lat, lng: ft.lng } as Foto, url: ft.url }))} i={fotoAberta} setI={setFotoAberta} />
+        )}
       </div>
     )
   }
@@ -569,7 +576,9 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
               <div className="galeria">
                 {fotos.map((ft) => (
                   <div className="foto-nova" key={ft.id}>
-                    <img src={ft.url} alt="" />
+                    <button type="button" className="foto-abrir" onClick={() => setFotoAberta(fotos.indexOf(ft))} aria-label="Ver foto">
+                      <img src={ft.url} alt="" />
+                    </button>
                     <button type="button" aria-label="Remover foto" onClick={() => setFotos((s) => s.filter((x) => x.id !== ft.id))}>
                       <Icone nome="fechar" tam={16} />
                     </button>
@@ -614,6 +623,9 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
           </div>
         </div>
       )}
+      {fotoAberta != null && fotos[fotoAberta] && (
+          <Visor itens={fotos.map((ft) => ({ foto: { id: ft.id, tirada_em: ft.tirada_em, lat: ft.lat, lng: ft.lng } as Foto, url: ft.url }))} i={fotoAberta} setI={setFotoAberta} />
+        )}
     </div>
   )
 }

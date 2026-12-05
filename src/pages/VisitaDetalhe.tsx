@@ -13,7 +13,7 @@ import { useFecharNoVoltar } from '../avisos'
 import { fmtData, fmtDia, fmtHora, hojeLocal, TIPOS_VISITA } from '../util'
 import { linhasRelatorio, modelo, type Respostas } from '../relatorios'
 
-type FotoUrl = { foto: Foto; url: string | null }
+export type FotoUrl = { foto: Foto; url: string | null }
 
 /** Fotos da visita: miniaturas com hora e local; ao tocar, abre um visor dentro do app. */
 function GaleriaVisita({ fotos, local }: { fotos: Foto[]; local?: string }) {
@@ -75,7 +75,7 @@ function GaleriaVisita({ fotos, local }: { fotos: Foto[]; local?: string }) {
 const quandoFoto = (f: Foto) => new Date(f.tirada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const coordFoto = (f: Foto) => (f.lat != null && f.lng != null ? `${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}` : null)
 
-function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (n: number | null) => void; local?: string }) {
+export function Visor({ itens, i, setI, local }: { itens: FotoUrl[]; i: number; setI: (n: number | null) => void; local?: string }) {
   const comUrl = itens.map((x, n) => (x.url ? n : -1)).filter((n) => n >= 0)
   const pos = comUrl.indexOf(i)
   const ir = (d: number) => {

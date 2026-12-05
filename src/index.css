@@ -285,7 +285,7 @@ input::placeholder, textarea::placeholder { color: #98A2B3; }
 .galeria { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .galeria img, .foto-vazia { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--cartao-2); display: grid; place-items: center; color: var(--suave); font-size: 12px; }
 .foto-nova { position: relative; }
-.foto-nova button { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 99px; border: 0; background: rgba(6,20,42,.7); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.foto-nova > button:not(.foto-abrir) { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 99px; border: 0; background: rgba(6,20,42,.7); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .add-foto { aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed var(--borda); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mata-texto); font-size: 12.5px; font-weight: 700; cursor: pointer; background: var(--cartao-2); }
 
 /* ---------- Fichas ---------- */

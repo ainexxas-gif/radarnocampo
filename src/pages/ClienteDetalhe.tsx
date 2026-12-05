@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -6,12 +5,11 @@ import { ativos, db, ehAgendada, type Visita } from '../db'
 import { excluirComDesfazer } from '../avisos'
 import { Avatar, BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
+import { modelo } from '../relatorios'
 
 export default function ClienteDetalhe() {
   const { id } = useParams()
   const { concluir } = useVoltar()
-  const [fProp, setFProp] = useState('')
-  const [fTal, setFTal] = useState('')
   const d = useLiveQuery(async () => {
     const cliente = await db.clientes.get(id!)
     const props = ativos(await db.propriedades.where('cliente_id').equals(id!).toArray())
@@ -184,9 +182,6 @@ export default function ClienteDetalhe() {
           }
           const agendadas = d.visitas.filter(ehAgendada).sort((a, b) => a.data_hora.localeCompare(b.data_hora))
           const feitas = d.visitas.filter((v) => !ehAgendada(v))
-          const talhoesProp = fProp ? d.talhoes.filter((t) => t.propriedade_id === fProp) : []
-          const filtradas = feitas.filter((v) => (!fProp || v.propriedade_id === fProp) && (!fTal || (fTal === 'inteira' ? !v.talhao_id : v.talhao_id === fTal)))
-          const conta = (pid: string, tid?: string) => feitas.filter((v) => v.propriedade_id === pid && (tid === undefined || (tid === 'inteira' ? !v.talhao_id : v.talhao_id === tid))).length
           return (
             <>
               {agendadas.length > 0 && (
@@ -207,53 +202,29 @@ export default function ClienteDetalhe() {
               )}
               <div className="secao">
                 <div>
-                  <h2>Histórico de visitas</h2>
-                  <small>
-                    {filtradas.length} {filtradas.length === 1 ? 'visita' : 'visitas'}
-                    {fProp ? ` em ${propPor.get(fProp)?.nome ?? ''}` : ''}
-                    {fTal && fTal !== 'inteira' ? ` · ${d.talhoes.find((t) => t.id === fTal)?.nome ?? ''}` : fTal === 'inteira' ? ' · propriedade inteira' : ''}
-                  </small>
+                  <h2>Histórico</h2>
                 </div>
               </div>
-              {d.props.length > 0 && feitas.length > 0 && (
-                <div className="filtro-hist">
-                  <div className="pilulas rolar">
-                    <button type="button" className={!fProp ? 'on' : ''} onClick={() => { setFProp(''); setFTal('') }}>
-                      Todas · {feitas.length}
-                    </button>
-                    {d.props.map((p) => (
-                      <button type="button" key={p.id} className={fProp === p.id ? 'on' : ''} onClick={() => { setFProp(p.id); setFTal('') }}>
-                        {p.nome} · {conta(p.id)}
-                      </button>
-                    ))}
-                  </div>
-                  {talhoesProp.length > 0 && (
-                    <div className="pilulas rolar sub">
-                      <button type="button" className={!fTal ? 'on' : ''} onClick={() => setFTal('')}>
-                        Todos os talhões
-                      </button>
-                      <button type="button" className={fTal === 'inteira' ? 'on' : ''} onClick={() => setFTal('inteira')}>
-                        Propriedade inteira · {conta(fProp, 'inteira')}
-                      </button>
-                      {talhoesProp.map((t) => (
-                        <button type="button" key={t.id} className={fTal === t.id ? 'on' : ''} onClick={() => setFTal(t.id)}>
-                          {t.nome} · {conta(fProp, t.id)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-              {filtradas.length === 0 ? (
-                <Vazio>{feitas.length ? 'Nenhuma visita nesse filtro.' : 'Nenhuma visita registrada.'}</Vazio>
+              {feitas.length === 0 ? (
+                <Vazio>Nenhuma visita registrada.</Vazio>
               ) : (
-                <ul className="lista">
-                  {filtradas.map((v) => (
-                    <li key={v.id}>
-                      <CartaoVisita v={v} nome={c.nome} local={localDe(v)} />
-                    </li>
-                  ))}
-                </ul>
+                <Link to={`/clientes/${c.id}/historico`} className="analise-item hist-resumo">
+                  <span className="analise-ico">
+                    <Icone nome="relogio" tam={20} />
+                  </span>
+                  <div>
+                    <b>
+                      {feitas.length} {feitas.length === 1 ? 'visita feita' : 'visitas feitas'}
+                      {d.props.length > 1 ? ` em ${new Set(feitas.map((v) => v.propriedade_id).filter(Boolean)).size} propriedades` : ''}
+                    </b>
+                    <small className="num">
+                      Última: {new Date(feitas[0].data_hora).toLocaleDateString('pt-BR')} · {modelo(feitas[0].assunto)?.nome ?? 'Visita'}
+                      {localDe(feitas[0]) ? ` · ${localDe(feitas[0])}` : ''}
+                    </small>
+                    <small className="hist-ver">Ver histórico completo</small>
+                  </div>
+                  <Icone nome="seta" tam={18} />
+                </Link>
               )}
             </>
           )

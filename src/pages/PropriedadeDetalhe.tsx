@@ -208,7 +208,7 @@ export default function PropriedadeDetalhe() {
                 </span>
                 <div>
                   <b>
-                    {d.nVisitas} {d.nVisitas === 1 ? 'visita' : 'visitas'}
+                    {feitas.length} {feitas.length === 1 ? 'visita feita' : 'visitas feitas'}
                   </b>
                   {u && (
                     <small className="num">
