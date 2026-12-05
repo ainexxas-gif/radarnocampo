@@ -189,15 +189,14 @@ export default function ClienteDetalhe() {
                   <div className="secao">
                     <div>
                       <h2>Visitas agendadas</h2>
+                      <small>{agendadas.length} {agendadas.length === 1 ? 'visita' : 'visitas'}</small>
                     </div>
                   </div>
-                  <ul className="lista">
+                  <div className="trilho">
                     {agendadas.map((v) => (
-                      <li key={v.id}>
-                        <CartaoVisita v={v} agendada nome={c.nome} local={localDe(v)} status={<span className="chip azul-claro">Agendada</span>} />
-                      </li>
+                      <CartaoVisita key={v.id} v={v} agendada nome={c.nome} local={localDe(v)} status={<span className="chip azul-claro">Agendada</span>} />
                     ))}
-                  </ul>
+                  </div>
                 </>
               )}
               <div className="secao">
