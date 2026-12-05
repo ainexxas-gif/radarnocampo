@@ -63,11 +63,19 @@ export function Icone({ nome, tam = 20, className }: { nome: NomeIcone; tam?: nu
 export function Radar({ tam = 36 }: { tam?: number }) {
   return (
     <svg width={tam} height={tam} viewBox="0 0 64 64" aria-hidden="true" className="radar">
-      <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" strokeWidth="5" opacity=".95" />
-      <circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="4" opacity=".55" />
-      <path d="M32 32 C28.3 18.4 38.2 7.9 53.7 7.2 C55.5 23.3 45.6 33.2 32 32 Z" fill="#16A38A" opacity=".85" />
-      <path d="M33.2 30.8 L50.6 10.3" stroke="#0F2D52" strokeWidth="2" strokeLinecap="round" opacity=".5" />
-      <circle cx="32" cy="32" r="4.5" fill="currentColor" />
+      <g transform="translate(32 32) scale(1.2) translate(-32 -32)">
+          <circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" strokeWidth="5" />
+          <circle cx="32" cy="32" r="10.5" fill="none" stroke="currentColor" strokeWidth="4" opacity=".5" />
+          <circle cx="32" cy="32" r="4" fill="currentColor" />
+          <path d="M32 32 L32.00 9.80 A22.2 22.2 0 0 1 51.23 20.90 Z" fill="#16A38A" opacity="0.2" />
+          <g transform="translate(34.05 14.06) scale(0.525)"><path d="M10 20 C10 16 10.3 13.5 9.6 11" fill="none" stroke="#16A38A" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M10.1 14.5 C10.6 13.2 11.2 12.4 12 11.8" fill="none" stroke="#16A38A" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M9.6 11.6 C14.1 2.6 6.5 -0.5 0.2 1.8 C-1.2 6.9 2.2 14.0 9.6 11.6 Z" fill="#16A38A" />
+          <path d="M9.0 11.0 Q4.2 7.4 2.3 4.0" fill="none" stroke="#0F2D52" strokeWidth="0.9" strokeLinecap="round" />
+          <path d="M11.6 12.3 C18.5 16.5 21.3 10.8 19.8 5.6 C15.9 4.1 10.1 6.3 11.6 12.3 Z" fill="#16A38A" />
+          <path d="M12.1 11.9 Q16.2 9.6 18.0 7.1" fill="none" stroke="#0F2D52" strokeWidth="0.85" strokeLinecap="round" />
+          </g>
+      </g>
     </svg>
   )
 }
