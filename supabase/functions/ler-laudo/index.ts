@@ -1,7 +1,10 @@
 // Radar no Campo · função "ler-laudo" (roda no servidor do Supabase, nunca no app)
 // Recebe a foto (ou PDF) de um laudo de análise de solo e devolve os números lidos,
 // já convertidos para as unidades do app. Quem usa sempre confere antes de salvar.
-// A chave da Anthropic fica só aqui, no segredo ANTHROPIC_API_KEY do Supabase.
+// A chave fica só aqui, nos segredos do Supabase:
+//   OPENAI_API_KEY    → usa a OpenAI (modelo em OPENAI_MODELO, padrão gpt-6.2-sol)
+//   ANTHROPIC_API_KEY → usa o Claude (modelo em LAUDO_MODELO, padrão claude-opus-5-5)
+// Se as duas existirem, usa a OpenAI.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import Anthropic from 'npm:@anthropic-ai/sdk'
 
@@ -63,8 +66,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return resp({ erro: 'Use POST' }, 405)
   try {
+    const chaveOpenai = Deno.env.get('OPENAI_API_KEY')
     const chave = Deno.env.get('ANTHROPIC_API_KEY')
-    if (!chave) return resp({ erro: 'A leitura de laudo ainda não foi ligada: falta a chave ANTHROPIC_API_KEY nos segredos da função no Supabase.' }, 503)
+    if (!chaveOpenai && !chave) return resp({ erro: 'A leitura de laudo ainda não foi ligada: falta a chave OPENAI_API_KEY nos segredos da função no Supabase.' }, 503)
 
     // Só quem está logado no app pode usar (evita gasto por terceiros)
     const comoUsuario = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
@@ -80,32 +84,64 @@ Deno.serve(async (req) => {
     const ehPdf = tipo === 'application/pdf'
     if (!ehPdf && !['image/jpeg', 'image/png', 'image/webp'].includes(tipo)) return resp({ erro: 'Envie uma foto (JPG/PNG) ou um PDF.' }, 400)
 
-    const client = new Anthropic({ apiKey: chave })
-    const arquivo = ehPdf
-      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: dados } }
-      : { type: 'image', source: { type: 'base64', media_type: tipo, data: dados } }
-
-    const r = await client.beta.messages.create({
-      model: Deno.env.get('LAUDO_MODELO') || 'claude-opus-5-5',
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
-      system: INSTRUCOES,
-      messages: [{ role: 'user', content: [arquivo, { type: 'text', text: 'Leia este laudo de solo.' }] }],
-    } as never)
-
-    const msg = r as unknown as { stop_reason: string; content: { type: string; text?: string }[] }
-    if (msg.stop_reason === 'refusal') return resp({ erro: 'Não foi possível ler esta imagem. Preencha à mão.' }, 422)
-    const texto = msg.content.find((b) => b.type === 'text')?.text
+    let texto: string | undefined
+    if (chaveOpenai) {
+      // OpenAI · Responses API com saída em JSON no formato do esquema
+      const arquivo = ehPdf
+        ? { type: 'input_file', filename: 'laudo.pdf', file_data: `data:application/pdf;base64,${dados}` }
+        : { type: 'input_image', image_url: `data:${tipo};base64,${dados}`, detail: 'high' }
+      const r = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${chaveOpenai}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: Deno.env.get('OPENAI_MODELO') || 'gpt-6.2-sol',
+          instructions: INSTRUCOES,
+          input: [{ role: 'user', content: [arquivo, { type: 'input_text', text: 'Leia este laudo de solo.' }] }],
+          text: { format: { type: 'json_schema', name: 'laudo_solo', schema: ESQUEMA, strict: true } },
+        }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        const m = String(j?.error?.message ?? r.status)
+        if (r.status === 401) throw new Error('authentication: ' + m)
+        if (r.status === 429 && /quota|billing|credit/i.test(m)) throw new Error('billing: ' + m)
+        if (r.status === 429) throw new Error('rate: ' + m)
+        if (r.status === 404 || /model.*(not exist|not found|does not exist|access)/i.test(m)) throw new Error('Modelo não disponível na sua conta OpenAI (' + m + '). Troque o segredo OPENAI_MODELO.')
+        throw new Error(m)
+      }
+      texto =
+        j.output_text ??
+        (j.output ?? [])
+          .flatMap((o: { content?: { type: string; text?: string; refusal?: string }[] }) => o.content ?? [])
+          .find((c: { type: string }) => c.type === 'output_text')?.text
+      if (!texto) return resp({ erro: 'Não foi possível ler esta imagem. Preencha à mão.' }, 422)
+    } else {
+      const client = new Anthropic({ apiKey: chave })
+      const arquivo = ehPdf
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: dados } }
+        : { type: 'image', source: { type: 'base64', media_type: tipo, data: dados } }
+      const r = await client.beta.messages.create({
+        model: Deno.env.get('LAUDO_MODELO') || 'claude-opus-5-5',
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
+        system: INSTRUCOES,
+        messages: [{ role: 'user', content: [arquivo, { type: 'text', text: 'Leia este laudo de solo.' }] }],
+      } as never)
+      const msg = r as unknown as { stop_reason: string; content: { type: string; text?: string }[] }
+      if (msg.stop_reason === 'refusal') return resp({ erro: 'Não foi possível ler esta imagem. Preencha à mão.' }, 422)
+      texto = msg.content.find((b) => b.type === 'text')?.text
+    }
     if (!texto) return resp({ erro: 'A leitura voltou vazia. Tente outra foto, mais de perto e com boa luz.' }, 502)
     const lido = JSON.parse(texto)
     if (!lido.e_laudo) return resp({ erro: 'Essa imagem não parece um laudo de análise de solo.' }, 422)
     return resp(lido)
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)
-    if (/credit|billing|balance/i.test(m)) return resp({ erro: 'A conta da Anthropic está sem crédito. Adicione crédito no console da Anthropic.' }, 402)
-    if (/authentication|api key|401/i.test(m)) return resp({ erro: 'A chave da Anthropic no Supabase está errada ou foi apagada.' }, 401)
+    if (/credit|billing|balance|quota/i.test(m)) return resp({ erro: 'A conta da API está sem crédito. Adicione crédito em platform.openai.com (Billing).' }, 402)
+    if (/authentication|api key|401/i.test(m)) return resp({ erro: 'A chave da API no Supabase está errada ou foi apagada.' }, 401)
+    if (/^Modelo/.test(m)) return resp({ erro: m.slice(0, 240) }, 400)
     if (/rate|429|overloaded|529/i.test(m)) return resp({ erro: 'O serviço de leitura está ocupado. Tente de novo em um minuto.' }, 429)
     return resp({ erro: 'Erro na leitura: ' + m.slice(0, 200) }, 500)
   }

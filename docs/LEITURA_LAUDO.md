@@ -1,22 +1,23 @@
-# Ler laudo pela foto: como ligar
+# Ler laudo pela foto: como ligar (OpenAI)
 
 O botão "Ler laudo pela foto" (na calculadora de correção) manda a foto ou o PDF do laudo
-para a função `ler-laudo` no Supabase. A função usa o Claude (Anthropic) para ler os números
+para a função `ler-laudo` no Supabase. A função usa a API da OpenAI para ler os números
 e devolve tudo convertido para as unidades do app. Quem usa sempre confere antes de salvar.
 
-Custo aproximado: R$ 0,20 a R$ 0,30 por laudo lido (modelo Claude Opus 5.5), cobrado na conta da Anthropic.
+Importante: a assinatura do ChatGPT (Plus/Pro) **não** cobre a API. A API é cobrada à parte,
+por uso, em platform.openai.com. Custo aproximado: R$ 0,10 a R$ 0,20 por laudo lido.
 Só funciona com internet.
 
-## 1. Criar a chave na Anthropic
-1. Entre em https://platform.claude.com e crie a conta (pode ser com o mesmo e-mail).
-2. Em **Billing**, adicione crédito (US$ 5 já dá para centenas de leituras).
-3. Em **Limits**, coloque um limite de gasto mensal (ex.: US$ 20), por segurança.
-4. Em **API Keys → Create Key**, dê o nome `radar-no-campo` e copie a chave.
+## 1. Criar a chave na OpenAI
+1. Entre em https://platform.openai.com com a mesma conta do ChatGPT.
+2. Em **Settings → Billing**, adicione crédito (US$ 5 dá para muitas leituras).
+3. Em **Settings → Limits**, coloque um limite de gasto mensal (ex.: US$ 20), por segurança.
+4. Em **API keys → Create new secret key**, dê o nome `radar-no-campo` e copie a chave (começa com `sk-`).
    Não mande essa chave para ninguém, nem no chat.
 
 ## 2. Guardar a chave no Supabase
 1. No Supabase, abra **Edge Functions → Secrets**.
-2. Clique em **Add new secret**: nome `ANTHROPIC_API_KEY`, valor = a chave copiada. Salve.
+2. Clique em **Add new secret**: nome `OPENAI_API_KEY`, valor = a chave copiada. Salve.
 
 ## 3. Publicar a função
 1. **Edge Functions → Deploy a new function → Via Editor**.
@@ -29,5 +30,5 @@ Só funciona com internet.
 No app: Agronômica → Calculadora → Nova recomendação → **Ler laudo pela foto**.
 Os campos lidos ficam em verde. Confira e corrija o que precisar antes de salvar.
 
-Opcional: para usar um modelo mais barato (Claude Haiku 5.5, ~R$ 0,02 por leitura, erra mais em foto ruim),
-crie outro segredo `LAUDO_MODELO` com o valor `claude-haiku-5-5`.
+Se aparecer "Modelo não disponível", crie o segredo `OPENAI_MODELO` com outro modelo da sua conta
+(ex.: `gpt-6.2-astra`, mais caro e mais preciso).

@@ -543,9 +543,6 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
             {f.tipo === 'tecnica' && !mod && (
               <Escolha rotulo="Estádio da cultura" valor={f.estadio} onChange={set('estadio')} vazio="Selecionar" opcoes={[...new Set([...ESTADIOS, ...(f.estadio ? [f.estadio] : [])])].map((e) => ({ valor: e, rotulo: e }))} />
             )}
-            <div className="linha">
-              <Campo rotulo="Data e hora" valor={f.data_hora} onChange={set('data_hora')} tipo="datetime-local" />
-            </div>
 
             {mod ? (
               <Complemento titulo="Complemento opcional" sub="Inclua demais informações que desejar" valor={f.observacoes} onChange={set('observacoes')} placeholder="Informações adicionais sobre a visita" />
