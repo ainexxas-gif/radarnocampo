@@ -977,3 +977,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 .lido-aviso b { display: inline-flex; align-items: center; gap: 6px; color: var(--verde-texto); }
 .lido-aviso ul { margin: 4px 0 0; padding-left: 18px; color: var(--suave); }
 .solo-campo.lido input { background: color-mix(in srgb, var(--sinal) 14%, var(--cartao)); border-color: var(--sinal); }
+/* Rodapé do relatório: Descartar ao lado do botão principal */
+.rodape-duplo .miolo { flex-direction: row; align-items: stretch; }
+.rodape-duplo .miolo > .botao.largo { flex: 1; width: auto; }
+.rodape-duplo .botao.descartar { flex: none; width: auto; padding-left: 16px; padding-right: 16px; }

@@ -378,9 +378,9 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
             </div>
           )}
         </div>
-        <div className="rodape-fixo">
+        <div className={'rodape-fixo' + (id ? '' : ' rodape-duplo')}>
           <div className="miolo">
-            <BotaoConfirmar rotulo="Descartar relatório" confirmar="Descartar" texto="Tudo o que você preencheu neste relatório será apagado e não dá para recuperar." onConfirmar={descartar} />
+            {!id && <BotaoConfirmar rotulo="Descartar" className="descartar" confirmar="Descartar" texto="Tudo o que você preencheu neste relatório será apagado e não dá para recuperar. Se a visita estava agendada, ela continua na agenda." onConfirmar={descartar} />}
             <button type="button" className="botao largo" onClick={gravar} disabled={salvando}>
               {salvando ? 'Registrando check-out…' : 'Salvar relatório'}
             </button>
@@ -589,8 +589,9 @@ export default function VisitaForm({ executar = false }: { executar?: boolean })
         {erro && <p className="aviso erro">{erro}</p>}
         {id && <BotaoConfirmar rotulo="Excluir visita" onConfirmar={apagar} />}
       </div>
-      <div className="rodape-fixo">
+      <div className={'rodape-fixo' + (id ? '' : ' rodape-duplo')}>
         <div className="miolo">
+          {!id && <BotaoConfirmar rotulo="Descartar" className="descartar" confirmar="Descartar" texto="Tudo o que você preencheu neste relatório será apagado e não dá para recuperar. Se a visita estava agendada, ela continua na agenda." onConfirmar={descartar} />}
           <button type="button" className="botao largo" disabled={!f.cliente_id || (f.tipo === 'tecnica' && !f.assunto)} onClick={continuar}>
             Continuar
           </button>
