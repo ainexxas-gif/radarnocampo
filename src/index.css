@@ -985,3 +985,11 @@ input::-webkit-date-and-time-value { text-align: left; }
 /* v0.18.4 · editar meus dados */
 .perfil-form { background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px; padding: 16px; }
 .perfil-form .linha { gap: 10px; }
+
+/* v0.18.5 · histórico compacto */
+.hist-resumo .hist-ver { color: var(--mata-texto); font-weight: 700; margin-top: 2px; }
+.hist-mes h3 { margin: 6px 2px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+.hist-item { padding: 10px 14px; }
+.hist-dia { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--verde-claro); color: var(--mata-texto); line-height: 1; }
+.hist-dia b { font-size: 18px; }
+.hist-dia small { font-size: 10.5px; text-transform: uppercase; margin-top: 2px; color: inherit !important; }

@@ -5,6 +5,7 @@ import Clientes from './pages/Clientes'
 import ClienteForm from './pages/ClienteForm'
 import ClienteDetalhe from './pages/ClienteDetalhe'
 import PropriedadeForm from './pages/PropriedadeForm'
+import PropriedadeHistorico from './pages/PropriedadeHistorico'
 import PropriedadeDetalhe from './pages/PropriedadeDetalhe'
 import TalhaoForm from './pages/TalhaoForm'
 import Visitas from './pages/Visitas'
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="propriedades/nova" element={<PropriedadeForm />} />
           <Route path="propriedades/:id" element={<PropriedadeDetalhe />} />
           <Route path="propriedades/:id/editar" element={<PropriedadeForm />} />
+          <Route path="propriedades/:id/historico" element={<PropriedadeHistorico />} />
           <Route path="talhoes/novo" element={<TalhaoForm />} />
           <Route path="talhoes/:id/editar" element={<TalhaoForm />} />
           <Route path="agronomica" element={<Agronomica />} />

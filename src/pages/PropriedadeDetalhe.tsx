@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
 import { useVoltar } from '../navegacao'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
+import { ativos, db, ehAgendada } from '../db'
 import { excluirComDesfazer } from '../avisos'
-import { BotaoConfirmar, LinkVoltar, CartaoVisita, Pendente, Vazio, Esqueleto } from '../components/ui'
+import { BotaoConfirmar, LinkVoltar, Pendente, Vazio, Esqueleto } from '../components/ui'
+import { modelo } from '../relatorios'
 import { Icone } from '../components/Icone'
 import { LinkMapa } from '../components/Mapa'
 import { texturaCultura } from '../texturas'
@@ -190,17 +191,37 @@ export default function PropriedadeDetalhe() {
         <div className="secao">
           <div>
             <h2>Histórico</h2>
-            <small>{d.nVisitas ? `${d.nVisitas} ${d.nVisitas === 1 ? 'visita' : 'visitas'}` : 'Nenhuma visita ainda'}</small>
           </div>
         </div>
         {d.visitas.length === 0 ? (
           <Vazio>As visitas registradas nesta área aparecem aqui.</Vazio>
         ) : (
-          <div className="pilha">
-            {d.visitas.slice(0, 20).map((v) => (
-              <CartaoVisita key={v.id} v={v} nome={d.cliente?.nome ?? 'Produtor'} local={[p.nome, d.talhoes.find((t) => t.id === v.talhao_id)?.nome ?? 'propriedade inteira', p.municipio].filter(Boolean).join(' · ')} />
-            ))}
-          </div>
+          (() => {
+            const feitas = d.visitas.filter((v) => !ehAgendada(v))
+            const prox = d.visitas.filter((v) => ehAgendada(v)).at(-1)
+            const u = feitas[0]
+            const nomeT = (tid?: string | null) => (tid ? (d.talhoes.find((t) => t.id === tid)?.nome ?? 'Talhão') : 'Propriedade inteira')
+            return (
+              <Link to={`/propriedades/${p.id}/historico`} className="analise-item hist-resumo">
+                <span className="analise-ico">
+                  <Icone nome="relogio" tam={20} />
+                </span>
+                <div>
+                  <b>
+                    {d.nVisitas} {d.nVisitas === 1 ? 'visita' : 'visitas'}
+                  </b>
+                  {u && (
+                    <small className="num">
+                      Última: {new Date(u.data_hora).toLocaleDateString('pt-BR')} · {modelo(u.assunto)?.nome ?? 'Visita'} · {nomeT(u.talhao_id)}
+                    </small>
+                  )}
+                  {prox && <small className="num">Próxima: {new Date(prox.data_hora).toLocaleDateString('pt-BR')} · {nomeT(prox.talhao_id)}</small>}
+                  <small className="hist-ver">Ver histórico completo</small>
+                </div>
+                <Icone nome="seta" tam={18} />
+              </Link>
+            )
+          })()
         )}
         <div style={{ marginTop: 24 }}>
           <BotaoConfirmar rotulo="Excluir propriedade" onConfirmar={async () => {
