@@ -125,7 +125,7 @@ export default function Inicio() {
         <div className="miolo ceu-linha ola">
           <div>
             <h1>
-              {h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}
+              {h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}
               {nome ? `, ${nome}` : ''}
             </h1>
             <PontoSync />

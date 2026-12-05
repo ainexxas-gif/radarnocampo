@@ -48,6 +48,33 @@ export default function Config() {
   const [st, setSt] = useState<EstadoSync | null>(null)
   const [, forcar] = useState(0)
   const [tema, setTema] = useState(temaSalvo())
+  const [editPerfil, setEditPerfil] = useState(false)
+  const [nomeEd, setNomeEd] = useState('')
+  const [emailEd, setEmailEd] = useState('')
+  const [salvandoPerfil, setSalvandoPerfil] = useState(false)
+  async function salvarPerfil(e: FormEvent) {
+    e.preventDefault()
+    const sbp = supabase()
+    if (!sbp || !sessao) return
+    const n = nomeEd.trim().replace(/\s+/g, ' ')
+    const em = emailEd.trim().toLowerCase()
+    if (n.length < 2) return setMsg('Escreva seu nome.')
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return setMsg('Confira o e-mail.')
+    if (!navigator.onLine && !demo) return setMsg('Para mudar nome ou e-mail, conecte-se à internet.')
+    setSalvandoPerfil(true)
+    setMsg('')
+    const mudouEmail = em !== (sessao.user.email ?? '').toLowerCase()
+    const { data, error } = await sbp.auth.updateUser(mudouEmail ? { email: em, data: { nome: n } } : { data: { nome: n } })
+    setSalvandoPerfil(false)
+    if (error) {
+      setMsg(/already|registered|exists/i.test(error.message) ? 'Esse e-mail já é usado por outra conta.' : /rate|seconds/i.test(error.message) ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não foi possível salvar: ' + error.message)
+      return
+    }
+    await setMeta('nome_usuario', n)
+    if (data.user) setSessao((s) => (s ? { ...s, user: data.user! } : s))
+    setEditPerfil(false)
+    setMsg(mudouEmail ? `Nome salvo. Para trocar o e-mail, abra o link de confirmação que enviamos para ${em} (e, se pedir, também para o e-mail atual). Até confirmar, você continua entrando com o e-mail antigo.` : 'Nome salvo.')
+  }
   const trocarTema = () => {
     const t = tema === 'dark' ? 'light' : 'dark'
     aplicarTema(t)
@@ -156,6 +183,28 @@ export default function Config() {
         </header>
         <div className="miolo pilha" style={{ paddingTop: 16 }}>
           {msg && <p className="aviso">{msg}</p>}
+          {editPerfil ? (
+            <form className="perfil-form pilha" onSubmit={salvarPerfil}>
+              <b>Meus dados</b>
+              <Campo rotulo="Seu nome" valor={nomeEd} onChange={setNomeEd} placeholder="Nome e sobrenome" />
+              <Campo rotulo="E-mail de acesso" tipo="email" valor={emailEd} onChange={setEmailEd} />
+              <small style={{ color: 'var(--suave)' }}>A saudação do Início usa o primeiro nome. Se trocar o e-mail, você recebe um link para confirmar antes de valer.</small>
+              <div className="linha">
+                <button type="button" className="botao claro" onClick={() => setEditPerfil(false)}>Cancelar</button>
+                <button className="botao" disabled={salvandoPerfil}>{salvandoPerfil ? 'Salvando…' : 'Salvar'}</button>
+              </div>
+            </form>
+          ) : (
+            <button className="linha-acao" onClick={() => { setNomeEd((sessao.user.user_metadata?.nome as string) || ''); setEmailEd(sessao.user.email ?? ''); setEditPerfil(true); setMsg('') }} style={{ width: '100%', cursor: 'pointer', border: '1px solid var(--borda)' }}>
+              <Icone nome="editar" tam={20} />
+              <span style={{ textAlign: 'left' }}>
+                Meus dados
+                <br />
+                <small style={{ color: 'var(--suave)', fontSize: 12.5 }}>{(sessao.user.user_metadata?.nome as string) ? 'Mudar nome ou e-mail' : 'Coloque seu nome para a saudação do Início'}</small>
+              </span>
+              <Icone nome="seta" tam={18} />
+            </button>
+          )}
           {acesso?.logado && !acesso.orgId && !acesso.superAdmin && (
             <p className="alerta">Sua conta ainda não está ligada a nenhuma empresa. Peça um convite ao responsável.</p>
           )}

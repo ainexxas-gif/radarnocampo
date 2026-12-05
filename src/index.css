@@ -981,3 +981,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 .rodape-duplo .miolo { flex-direction: row; align-items: stretch; }
 .rodape-duplo .miolo > .botao.largo { flex: 1; width: auto; }
 .rodape-duplo .botao.descartar { flex: none; width: auto; padding-left: 16px; padding-right: 16px; }
+
+/* v0.18.4 · editar meus dados */
+.perfil-form { background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px; padding: 16px; }
+.perfil-form .linha { gap: 10px; }
