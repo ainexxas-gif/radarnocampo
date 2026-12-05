@@ -88,7 +88,14 @@ function planilha(a: Aba) {
 }
 
 export function montarExcel(abas: Aba[]): Blob {
-  const nomes = abas.map((a) => a.nome.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31))
+  const usados = new Set<string>()
+  const nomes = abas.map((a) => {
+    const base = a.nome.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Aba'
+    let n = base
+    for (let i = 2; usados.has(n.toLowerCase()); i++) n = base.slice(0, 28) + ' ' + i
+    usados.add(n.toLowerCase())
+    return n
+  })
   const tipos =
     XML +
     `<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +

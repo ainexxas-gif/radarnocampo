@@ -1,6 +1,6 @@
 import { ativos, db, ehAgendada } from './db'
 import { baixarArquivo, dataArquivo, montarExcel, type Celula } from './excel'
-import { modelo } from './relatorios'
+import { MODELOS, modelo, textoValor, visivel, type Respostas } from './relatorios'
 import { TIPOS_VISITA } from './util'
 
 const dataBr = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '')
@@ -13,6 +13,32 @@ export async function excelVisitas() {
   const clientes = new Map((await db.clientes.toArray()).map((c) => [c.id, c]))
   const props = new Map((await db.propriedades.toArray()).map((p) => [p.id, p]))
   const talhoes = new Map((await db.talhoes.toArray()).map((t) => [t.id, t]))
+  const base = (v: (typeof visitas)[number]) => {
+    const p = v.propriedade_id ? props.get(v.propriedade_id) : undefined
+    return [
+      dataBr(v.data_hora),
+      horaBr(v.data_hora),
+      clientes.get(v.cliente_id)?.nome ?? '',
+      p?.nome ?? '',
+      v.talhao_id ? (talhoes.get(v.talhao_id)?.nome ?? '') : p ? 'Propriedade inteira' : '',
+      ehAgendada(v) ? 'Agendada' : 'Realizada',
+    ]
+  }
+  // Uma aba por relatório (assunto), com uma coluna para cada pergunta do relatório
+  const abasRelatorio = MODELOS.flatMap((m) => {
+    const doAssunto = visitas.filter((v) => v.assunto === m.id && !ehAgendada(v))
+    if (!doAssunto.length) return []
+    return [
+      {
+        nome: m.nome,
+        colunas: ['Data', 'Hora', 'Cliente', 'Propriedade', 'Talhão', 'Situação', ...m.campos.map((c) => c.rotulo.replace(/\?$/, '')), 'Complemento'],
+        linhas: doAssunto.map((v) => {
+          const r = (v.respostas ?? {}) as Respostas
+          return [...base(v), ...m.campos.map((c) => (visivel(c, r) ? textoValor(c, r[c.id]) : '')), v.observacoes ?? '']
+        }),
+      },
+    ]
+  })
   const linhas = visitas.map((v) => {
     const p = v.propriedade_id ? props.get(v.propriedade_id) : undefined
     return [
@@ -43,6 +69,7 @@ export async function excelVisitas() {
         colunas: ['Data', 'Hora', 'Cliente', 'Propriedade', 'Talhão', 'Município', 'Safra', 'Tipo', 'Assunto', 'Situação', 'Enviada', 'Check-in', 'Check-out', 'Local do check-in', 'Lembrete', 'Complemento', 'Recomendações', 'Próxima visita'],
         linhas,
       },
+      ...abasRelatorio,
     ]),
     `Radar no Campo - Visitas - ${dataArquivo()}.xlsx`,
   )
