@@ -119,7 +119,7 @@ export default function PropriedadeDetalhe() {
         ) : (
           <div className="pilha">
             {d.talhoes.map((t) => {
-              const ult = d.visitas.find((v) => v.talhao_id === t.id)
+              const ult = d.visitas.find((v) => v.talhao_id === t.id && !ehAgendada(v))
               return (
                 <div key={t.id} className="th" style={{ ['--tex' as string]: texturaCultura(t.cultura ?? p.cultura) }}>
                   <span className="th-tex" />

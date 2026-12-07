@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
+import { ativos, db, ehAgendada } from '../db'
+import { hojeLocal } from '../util'
 import { Avatar, Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 
@@ -9,7 +10,8 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 
 function haQuanto(iso?: string) {
   if (!iso) return 'Nunca visitado'
-  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
+  // Dias de calendário (não horas): uma visita ontem às 23h é "ontem", não "hoje"
+  const dias = Math.round((Date.parse(hojeLocal()) - Date.parse(hojeLocal(new Date(iso)))) / 864e5)
   return dias <= 0 ? 'Visitado hoje' : dias === 1 ? 'Visitado ontem' : `Visitado há ${dias} dias`
 }
 
@@ -25,6 +27,7 @@ export default function Clientes() {
     props.forEach((p) => nProps.set(p.cliente_id, (nProps.get(p.cliente_id) ?? 0) + 1))
     const ultima = new Map<string, string>()
     visitas.forEach((v) => {
+      if (ehAgendada(v)) return // só conta visita feita
       if (!ultima.has(v.cliente_id) || ultima.get(v.cliente_id)! < v.data_hora) ultima.set(v.cliente_id, v.data_hora)
     })
     return { clientes, nProps, ultima }

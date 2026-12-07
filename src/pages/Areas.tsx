@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ativos, db } from '../db'
+import { ativos, db, ehAgendada } from '../db'
+import { hojeLocal } from '../util'
 import { Pendente, Vazio, Esqueleto } from '../components/ui'
 import { Icone } from '../components/Icone'
 import { texturaCultura } from '../texturas'
@@ -10,7 +11,8 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 
 function haQuanto(iso?: string) {
   if (!iso) return 'Sem visita'
-  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
+  // Dias de calendário (não horas): uma visita ontem às 23h é "ontem", não "hoje"
+  const dias = Math.round((Date.parse(hojeLocal()) - Date.parse(hojeLocal(new Date(iso)))) / 864e5)
   return dias <= 0 ? 'Visitada hoje' : dias === 1 ? 'Visitada ontem' : `Visitada há ${dias} dias`
 }
 
@@ -24,6 +26,7 @@ export default function Areas() {
     const visitas = ativos(await db.visitas.toArray())
     const ultima = new Map<string, string>()
     visitas.forEach((v) => {
+      if (ehAgendada(v)) return // só conta visita feita
       const k = v.propriedade_id ?? ''
       if (!ultima.has(k) || ultima.get(k)! < v.data_hora) ultima.set(k, v.data_hora)
     })
